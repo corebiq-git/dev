@@ -1228,6 +1228,7 @@ window.switchView = async function(targetId, navElement) {
         return;
     }
     const previouslyActiveView = document.querySelector('.view-section.active')?.id;
+    if (!document.getElementById(targetId)) return;
     if (window.currentUser) {
         ensureCareHistory();
         if (!careRestoringHistory && previouslyActiveView && previouslyActiveView !== targetId && history.state?.corebiqCareView !== targetId) {
@@ -1278,10 +1279,14 @@ window.switchView = async function(targetId, navElement) {
 
     document
         .querySelectorAll('.view-section')
-        .forEach(el => el.classList.remove('active'));
+        .forEach(el => {
+            el.classList.remove('active');
+            if (el.dataset.loaded === 'true') el.querySelectorAll('link[data-module-style]').forEach(link => { link.disabled = true; });
+        });
 
     const targetDiv = document.getElementById(targetId);
     if (!targetDiv) return;
+    targetDiv.querySelectorAll('link[data-module-style]').forEach(link => { link.disabled = false; });
     const mainContent = document.getElementById('main-content');
     mainContent?.classList.toggle('dashboard-main-active', targetId === 'view-dashboard');
     mainContent?.classList.toggle('patient-main-active', targetId === 'view-patients');
@@ -1419,6 +1424,7 @@ window.switchView = async function(targetId, navElement) {
 
             mountModuleCard(targetDiv, modulePageTitle(targetId), () => window.switchView('view-dashboard'));
             mountModuleList(targetDiv);
+            if (!targetDiv.classList.contains('active')) targetDiv.querySelectorAll('link[data-module-style]').forEach(link => { link.disabled = true; });
             targetDiv.dataset.loaded = 'true';
             delete targetDiv.dataset.loading;
 
