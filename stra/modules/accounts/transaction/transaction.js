@@ -1128,7 +1128,10 @@ window.previewHistoricalPatientLinks = async function(){
   const lines=['Read-only reconciliation preview', 'Eligible: '+result.eligible.length,'Ambiguous: '+result.ambiguous.length,'Unmatched: '+result.unmatched.length,'Invalid links: '+result.invalidLinks.length,'Verified: '+result.verified,'Excluded: '+result.excluded,'No records changed.'];
   const output=document.getElementById('patientReconciliationResult');
   if(output){
+   lines.push('Missing Ledger Master IDs: '+result.missingMasters.length,'Invalid Ledger Master mappings: '+result.invalidMasters.length,'Verified Ledger Masters: '+result.verifiedMasters);
    const details=[];
+   for(const item of result.missingMasters) details.push('Missing ledger: '+item.transactionId+' → '+item.proposedMasterId);
+   for(const id of result.invalidMasters) details.push('Invalid ledger: '+id);
    for(const item of result.eligible) details.push('Proposed: '+item.transactionId+' → '+item.proposedPatientId);
    for(const category of ['ambiguous','unmatched','invalidLinks']) for(const id of result[category]) details.push(category+': '+id);
    output.textContent=[...lines,'','Review details (first 200):',...details.slice(0,200),...(details.length>200?['Additional records: '+(details.length-200)]:[])].join('\n');
