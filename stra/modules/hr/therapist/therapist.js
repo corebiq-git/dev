@@ -26,7 +26,12 @@
         });
 
         // --- 1. SAFE BRANCH LOADER (WITH RBAC) ---
+        let loadBranchesForDropdownVersion = 0;
         window.loadBranchesForDropdown = async function() {
+            const requestUid = auth.currentUser?.uid;
+            const requestVersion = ++loadBranchesForDropdownVersion;
+            const isCurrent = () => !!requestUid && auth.currentUser?.uid === requestUid && requestVersion === loadBranchesForDropdownVersion;
+            if (!requestUid) return;
             const select = document.getElementById('therapistBranch');
             
             // SECURITY: If standard user, lock the dropdown to their branch only
@@ -40,6 +45,7 @@
 
             try {
                 const snap = await getDocs(collection(db, "branches"));
+                if (!isCurrent()) return;
                 let branchList = [];
                 
                 snap.forEach(doc => {
@@ -57,13 +63,19 @@
                     select.appendChild(option);
                 });
             } catch(e) {
+                if (!isCurrent()) return;
                 console.error("Error loading branches", e);
                 select.innerHTML = '<option value="">Select Branch</option>';
             }
         };
 
         // --- 2. LOAD THERAPISTS (WITH RBAC) ---
+        let loadTherapistsVersion = 0;
         window.loadTherapists = async function() {
+            const requestUid = auth.currentUser?.uid;
+            const requestVersion = ++loadTherapistsVersion;
+            const isCurrent = () => !!requestUid && auth.currentUser?.uid === requestUid && requestVersion === loadTherapistsVersion;
+            if (!requestUid) return;
             const tableBody = document.getElementById('therapistTableBody');
             tableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 20px;">Loading therapists...</td></tr>';
 
@@ -77,6 +89,7 @@
                 }
 
                 const querySnapshot = await getDocs(q);
+                if (!isCurrent()) return;
                 
                 tableBody.innerHTML = ''; 
                 window.therapistDataCache = {};
@@ -123,6 +136,7 @@
                     tableBody.appendChild(tr);
                 });
             } catch (error) {
+                if (!isCurrent()) return;
                 console.error("Firebase Read Error:", error);
                 tableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 20px; color: var(--danger);">Error loading data. Check Firestore rules.</td></tr>';
             }
@@ -163,6 +177,7 @@
                     await deleteDoc(doc(db, "therapists", docId));
                     window.loadTherapists();
                 } catch(e) {
+                if (!isCurrent()) return;
                     alert("Error deleting record.");
                 }
             }
