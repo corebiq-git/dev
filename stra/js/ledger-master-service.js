@@ -27,3 +27,13 @@ export async function tryLedgerMaster(sourceCollection,sourceId,name){
  if(window.currentUser?.role!=='admin')return null;
  try{return await ensureLedgerMaster(sourceCollection,sourceId,name);}catch(error){console.error('Ledger Master link pending:',sourceCollection,sourceId,error);return null;}
 }
+export async function lookupPatientLedgerMaster(patientId){
+ if(!auth.currentUser||typeof patientId!=='string'||!patientId||patientId.includes('/'))throw Error('Invalid patient reference.');
+ const link=await getDoc(doc(db,'ledger_master_links',encodeURIComponent('patients:'+patientId)));
+ if(!link.exists())throw Error('Patient Ledger Master missing; contact administrator.');
+ const data=link.data();
+ if(data.sourceCollection!=='patients'||data.sourceId!==patientId||typeof data.masterId!=='string'||!data.masterId||data.masterId.includes('/'))throw Error('Invalid patient ledger mapping.');
+ const master=await getDoc(doc(db,'ledger_masters',data.masterId));
+ if(!master.exists()||master.data().sourceCollection!=='patients'||master.data().sourceId!==patientId)throw Error('Patient ledger mapping mismatch.');
+ return data.masterId;
+}
