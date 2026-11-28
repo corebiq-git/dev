@@ -1,3 +1,4 @@
+import {tryLedgerMaster} from '../../../js/ledger-master-service.js';
 function independentAppointmentDue(item) {
   if (['cancelled','canceled'].includes(String(item.status || '').trim().toLowerCase())) return 0;
   const fee = Number(item.fee ?? item.totalFee ?? 0);
@@ -874,6 +875,8 @@ window.saveAppointment=async()=>{
     },{merge:true});
     clientSearchCache.clear();
     await window.syncTransactions(appointmentId,payload);
+    const masterLinks = await Promise.all([tryLedgerMaster('patients',savedPatientId,pdata.name),tryLedgerMaster('appointments',appointmentId,pdata.name)]);
+    if(window.currentUser?.role==='admin' && masterLinks.some(link=>!link)) alert('Appointment saved; Ledger Master linking pending.');
     alert(id?'Appointment updated successfully!':'New appointment saved successfully!');
     window.closeAppointmentForm();window.resetAptForm();document.getElementById('filterDateFrom').value=payload.date;document.getElementById('filterDateTo').value=payload.date;invalidateAppointmentsRequestCache();await window.loadAppointments();
   }catch(e){

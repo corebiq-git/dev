@@ -1,3 +1,4 @@
+import {tryLedgerMaster} from '../../../js/ledger-master-service.js';
 import { indianMobileDigits } from '../../../js/indian-phone.mjs';
 import { normalizePatientName, patientBranchFilters } from '../../../js/patient-search.mjs';
 import { auth, db } from "../../../js/firebase-config.js";
@@ -527,7 +528,8 @@ import { auth, db } from "../../../js/firebase-config.js";
                         patientId: generatedId,
                         createdAt: new Date()
                     });
-                    alert(`Success! Patient saved with ID: ${generatedId}`);
+                    const masterId = await tryLedgerMaster('patients', generatedId, patientData.name);
+                    alert(`Success! Patient saved with ID: ${generatedId}` + (window.currentUser?.role === 'admin' && !masterId ? '\nLedger Master link pending.' : ''));
                 }
                 window.resetForm();
                 window.togglePatientForm(false);

@@ -1,0 +1,22 @@
+import {auth,db} from './firebase-config.js';
+import {doc,getDoc,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js';
+import {reserveNextDocumentIds} from './document-ids.js';
+export async function ensureLedgerMaster(sourceCollection,sourceId,name){
+ if(!auth.currentUser||window.currentUser?.role!=='admin')throw Error('Administrator access required.');
+ if(!['ledgers','patients','staff','therapists','appointments'].includes(sourceCollection)||!sourceId||sourceId.includes('/'))throw Error('Invalid source reference.');
+ const source=doc(db,sourceCollection,sourceId),key=doc(db,'ledger_master_links',encodeURIComponent(sourceCollection+':'+sourceId));
+ const prior=await getDoc(key);if(prior.exists())return prior.data().masterId;
+ const [id]=await reserveNextDocumentIds(db,'ledger_masters','LDM',1,true);
+ const ref=doc(db,'ledger_masters',id);
+ return runTransaction(db,async tx=>{
+ const [link,record,existing]=await Promise.all([tx.get(key),tx.get(source),tx.get(ref)]);
+ if(link.exists())return link.data().masterId;
+ if(!record.exists()||existing.exists())throw Error('Source unavailable or master ID collision.');
+ tx.set(ref,{name:String(name||record.data().name||sourceId).trim().slice(0,150),sourceCollection,sourceId,createdAt:serverTimestamp()});
+ tx.set(key,{masterId:id,sourceCollection,sourceId});return id;
+ });
+}
+export async function tryLedgerMaster(sourceCollection,sourceId,name){
+ if(window.currentUser?.role!=='admin')return null;
+ try{return await ensureLedgerMaster(sourceCollection,sourceId,name);}catch(error){console.error('Ledger Master link pending:',sourceCollection,sourceId,error);return null;}
+}
