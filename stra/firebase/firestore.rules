@@ -117,6 +117,10 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'approvedAt', 'approvedBy'])
         && request.resource.data.approvedAt == request.time
         && request.resource.data.approvedBy == request.auth.uid
+        || resource.data.status in ['Draft','Approved'] && request.resource.data.status == 'Cancelled'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','cancelledAt','cancelledBy','cancelReason'])
+        && request.resource.data.cancelledAt == request.time && request.resource.data.cancelledBy == request.auth.uid
+        && request.resource.data.cancelReason is string && request.resource.data.cancelReason.size() > 0 && request.resource.data.cancelReason.size() <= 300
         || resource.data.status == 'Approved' && request.resource.data.status == 'Paid'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','paymentTransactionId','paymentMode','paymentReference','paidAt','paidBy'])
         && request.resource.data.paidAt == request.time && request.resource.data.paidBy == request.auth.uid
