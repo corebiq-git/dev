@@ -1351,7 +1351,8 @@ window.switchView = async function(targetId, navElement) {
             const moduleContent =
                 doc.querySelector('.module-container') || doc.body;
 
-            targetDiv.innerHTML = '';
+            // Keep the loading indicator visible until module styles are ready.
+            const stylesheetReady = [];
             // The shell already loads the shared CSS and fonts. Only mount the
             // stylesheets explicitly marked as belonging to this module.
             const moduleStyles = new Set();
@@ -1359,12 +1360,19 @@ window.switchView = async function(targetId, navElement) {
                 const href = stylesheet.getAttribute('href');
                 if (href && stylesheet.hasAttribute('data-module-style') && !moduleStyles.has(href)) {
                     moduleStyles.add(href);
-                    targetDiv.appendChild(stylesheet);
+                    stylesheetReady.push(new Promise((resolve, reject) => {
+                        const timer = setTimeout(() => reject(new Error('Module stylesheet timed out: ' + href)), 15000);
+                        stylesheet.addEventListener('load', () => { clearTimeout(timer); resolve(); }, { once: true });
+                        stylesheet.addEventListener('error', () => { clearTimeout(timer); reject(new Error('Module stylesheet failed: ' + href)); }, { once: true });
+                        targetDiv.appendChild(stylesheet);
+                    }));
                 } else {
                     stylesheet.remove();
                 }
             });
 
+            await Promise.all(stylesheetReady);
+            loader?.remove();
             /* Move children instead of accidentally losing body content. */
             if (moduleContent === doc.body) {
                 Array.from(moduleContent.childNodes).forEach(node => {
