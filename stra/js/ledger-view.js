@@ -53,6 +53,8 @@ export function initializeLedgerView(kind) {
 
     let records = [];
     let loaded = false;
+    let activeUid = null;
+    let loadVersion = 0;
 
     function render() {
         const from = elements.from.value;
@@ -120,10 +122,15 @@ export function initializeLedgerView(kind) {
 
     onAuthStateChanged(auth, async user => {
         if (!user) {
+            ++loadVersion; activeUid = null; loaded = false; records = [];
+            render();
             elements.body.innerHTML = '<tr><td colspan="7" class="empty error">Sign in to view ledger transactions.</td></tr>';
             return;
         }
-        if (loaded) return;
+        if (loaded && activeUid === user.uid) return;
+        activeUid = user.uid;
+        const version = ++loadVersion;
+        records = []; render();
         loaded = true;
         elements.body.innerHTML = '<tr><td colspan="7" class="empty">Loading transactions…</td></tr>';
         try {
@@ -138,11 +145,13 @@ export function initializeLedgerView(kind) {
                 );
             }
             const snapshot = await getDocs(transactionQuery);
+            if (version !== loadVersion || auth.currentUser?.uid !== user.uid) return;
             records = snapshot.docs
                 .map(document => ({ id: document.id, data: document.data() }))
                 .filter(record => belongsInLedger(record.data, kind) && ['receipt','payment','expense'].includes(String(record.data.type || '').trim().toLowerCase()));
             const branches = [...new Set(records.map(record => String(record.data.branch || '').trim()).filter(Boolean))]
                 .sort((a, b) => a.localeCompare(b));
+            while (elements.branch.options.length > 1) elements.branch.remove(1);
             branches.forEach(name => {
                 const option = document.createElement('option');
                 option.value = name.toLowerCase();
@@ -151,6 +160,7 @@ export function initializeLedgerView(kind) {
             });
             render();
         } catch (error) {
+            if (version !== loadVersion) return;
             loaded = false;
             console.error(`Could not load ${kind} ledger:`, error);
             elements.body.innerHTML = `<tr><td colspan="7" class="empty error">${escapeHtml(error.message || 'Unable to load transactions. Check Firestore permissions.')}</td></tr>`;
