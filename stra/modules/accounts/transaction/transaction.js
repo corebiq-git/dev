@@ -978,6 +978,7 @@ window.transactionDateFilterChanged=()=>{
         // --- 6. SAVE TRANSACTION ---
         window.saveTransaction = async function() {
             const saveBtn = document.getElementById('saveTxnBtn');
+            if (!saveBtn || saveBtn.disabled) return;
             const docId = document.getElementById('txnDocId').value; 
             
             const date = document.getElementById('txnDate').value;
@@ -1023,6 +1024,7 @@ window.transactionDateFilterChanged=()=>{
                     const existing = window.txnDataCache[docId];
                     if (!existing) throw new Error('Transaction is no longer available. Reload and try again.');
                     if(existing.linkedPayrollId) throw new Error('Payroll-linked payments cannot be edited directly.');
+                    if(existing.linkedAptId) throw new Error('Appointment-linked transactions must be edited through the appointment billing workflow.');
                     if (currentUser.role !== 'admin' && existing.branch !== currentUser.branch) throw new Error('You can only edit transactions for your assigned branch.');
                     await updateDoc(doc(db, "transactions", docId), payload);
                     alert("Transaction updated!");
