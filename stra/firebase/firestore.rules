@@ -112,11 +112,22 @@ service cloud.firestore {
 
     match /payroll/{payrollId} {
       allow read, create: if isAdmin();
-      allow update: if isAdmin() && resource.data.status == 'Draft'
+      allow update: if isAdmin() && (resource.data.status == 'Draft'
         && request.resource.data.status == 'Approved'
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'approvedAt', 'approvedBy'])
         && request.resource.data.approvedAt == request.time
-        && request.resource.data.approvedBy == request.auth.uid;
+        && request.resource.data.approvedBy == request.auth.uid
+        || resource.data.status == 'Approved' && request.resource.data.status == 'Paid'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','paymentTransactionId','paymentMode','paymentReference','paidAt','paidBy'])
+        && request.resource.data.paidAt == request.time && request.resource.data.paidBy == request.auth.uid
+        && request.resource.data.paymentMode in ['Cash','Bank']
+        && resource.data.netPaise > 0
+        && !exists(/databases/$(database)/documents/transactions/$(request.resource.data.paymentTransactionId))
+        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.paymentTransactionId)).data.linkedPayrollId == payrollId
+        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.paymentTransactionId)).data.cashOut == resource.data.netPaise / 100
+        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.paymentTransactionId)).data.type == 'Payment'
+        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.paymentTransactionId)).data.branch == resource.data.branch
+        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.paymentTransactionId)).data.mode == request.resource.data.paymentMode);
       allow delete: if false;
     }
     match /payroll_keys/{keyId} {

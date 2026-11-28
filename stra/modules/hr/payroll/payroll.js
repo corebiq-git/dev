@@ -33,13 +33,33 @@ async function approvePayroll(id,button){
  tx.update(ref,{status:'Approved',approvedAt:serverTimestamp(),approvedBy:uid});
  });await loadPayroll();}catch(e){alert(e.message); }finally{button.disabled=false;}
 }
+async function recordPayrollPayment(id,button,mode,reference){
+ const uid=auth.currentUser?.uid;
+ if(!uid||window.currentUser?.role!=='admin'||button.disabled||!['Cash','Bank'].includes(mode))return;
+ if(mode==='Bank'&&!reference.trim()){alert('Enter the bank payment reference.');return;}
+ button.disabled=true;
+ try{
+ if(!await (window.careConfirm ?? window.confirm.bind(window))('Confirm salary '+id+' has already been paid via '+mode+'?'))return;
+ if(auth.currentUser?.uid!==uid)throw Error('Account changed.');
+ const [transactionId]=await reserveNextDocumentIds(db,'transactions','TRA',1,true);
+ const ref=doc(db,'payroll',id),payment=doc(db,'transactions',transactionId);
+ const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ await runTransaction(db,async tx=>{
+ const [snap,existing]=await Promise.all([tx.get(ref),tx.get(payment)]);
+ if(!snap.exists()||snap.data().status!=='Approved'||existing.exists())throw Error('Payroll is not approved, already paid, or transaction ID exists.');
+ const d=snap.data();if(!Number.isSafeInteger(d.netPaise)||d.netPaise<=0||!d.branch||!d.masterId)throw Error('Invalid salary amount, branch or master link.');
+ tx.set(payment,{id:transactionId,txnId:transactionId,type:'Payment',date,branch:d.branch,name:d.name,mobile:'',mode,ref:reference.trim(),cashIn:0,cashOut:d.netPaise/100,notes:'Salary '+d.month+' · '+id,linkedPayrollId:id,masterId:d.masterId,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+ tx.update(ref,{status:'Paid',paymentTransactionId:transactionId,paymentMode:mode,paymentReference:reference.trim(),paidAt:serverTimestamp(),paidBy:uid});
+ });await loadPayroll();
+ }catch(e){alert(e.message);}finally{button.disabled=false;}
+}
 async function loadPayroll(){
  const v=++payrollVersion,uid=auth.currentUser?.uid,month=selectedMonth,list=el('payroll-records');
  list.replaceChildren();const tiles=root.querySelectorAll('.payroll-tile strong');tiles.forEach(t=>t.textContent='—');
  if(!uid||!month||window.currentUser?.role!=='admin')return;
  try{const snap=await getDocs(query(collection(db,'payroll'),where('month','==',month)));if(v!==payrollVersion||auth.currentUser?.uid!==uid)return;
- let net=0,deductions=0;for(const item of snap.docs){const d=item.data();net+=Number(d.netPaise)||0;deductions+=Number(d.deductionPaise)||0;const row=document.createElement('div');row.className='payroll-person';row.textContent=[item.id,d.name,currency(d.netPaise),d.status||'Unknown'].join(' · ');if(d.status==='Draft'){const button=document.createElement('button');button.type='button';button.textContent='Approve';button.style.marginLeft='8px';button.onclick=()=>approvePayroll(item.id,button);row.append(button);}list.append(row);}
- [net,0,net,deductions].forEach((n,i)=>tiles[i].textContent=currency(n));
+ let net=0,deductions=0,paid=0;for(const item of snap.docs){const d=item.data();net+=Number(d.netPaise)||0;if(d.status==='Paid')paid+=Number(d.netPaise)||0;deductions+=Number(d.deductionPaise)||0;const row=document.createElement('div');row.className='payroll-person';row.textContent=[item.id,d.name,currency(d.netPaise),d.status||'Unknown'].join(' · ');if(d.status==='Draft'){const button=document.createElement('button');button.type='button';button.textContent='Approve';button.style.marginLeft='8px';button.onclick=()=>approvePayroll(item.id,button);row.append(button);}if(d.status==='Approved'){const mode=document.createElement('select');for(const value of ['Cash','Bank']){const option=document.createElement('option');option.value=value;option.textContent=value;mode.append(option);}const reference=document.createElement('input');reference.placeholder='Payment reference';reference.maxLength=150;const button=document.createElement('button');button.type='button';button.textContent='Record payment';button.onclick=()=>recordPayrollPayment(item.id,button,mode.value,reference.value);row.append(mode,reference,button);}list.append(row);}
+ [net,paid,net-paid,deductions].forEach((n,i)=>tiles[i].textContent=currency(n));
  }catch(e){if(v===payrollVersion&&auth.currentUser?.uid===uid)list.textContent='Unable to load payroll: '+e.message;}
 }
 el('payroll-save').onclick=async()=>{
