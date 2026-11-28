@@ -1123,7 +1123,13 @@ window.previewHistoricalPatientLinks = async function(){
   const result=await previewPatientReconciliation();
   const lines=['Read-only reconciliation preview', 'Eligible: '+result.eligible.length,'Ambiguous: '+result.ambiguous.length,'Unmatched: '+result.unmatched.length,'Invalid links: '+result.invalidLinks.length,'Verified: '+result.verified,'Excluded: '+result.excluded,'No records changed.'];
   const output=document.getElementById('patientReconciliationResult');
-  if(output){output.textContent=lines.join('\n');output.hidden=false;}
+  if(output){
+   const details=[];
+   for(const item of result.eligible) details.push('Proposed: '+item.transactionId+' → '+item.proposedPatientId);
+   for(const category of ['ambiguous','unmatched','invalidLinks']) for(const id of result[category]) details.push(category+': '+id);
+   output.textContent=[...lines,'','Review details (first 200):',...details.slice(0,200),...(details.length>200?['Additional records: '+(details.length-200)]:[])].join('\n');
+   output.hidden=false;
+  }
  }catch(error){alert(error.message||'Reconciliation preview failed.');}
  finally{button.disabled=false;}
 };
