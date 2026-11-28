@@ -230,7 +230,13 @@ window.transactionDateFilterChanged=()=>{
                     loadMobileMatches('patients'),
                     loadMobileMatches('transactions')
                 ]);
-                const patient = patientMatches[0];
+                const selectedBranch = document.getElementById('txnBranch').value;
+                const scopedPatients = patientMatches.filter(entry => entry.data().branch === selectedBranch);
+                if (scopedPatients.length > 1) {
+                    dash.style.display = 'none';
+                    throw new Error('Multiple patients share this mobile number in the selected branch. Verify the patient before collecting dues.');
+                }
+                const patient = scopedPatients[0];
                 if (patient) {
                     document.getElementById('patientName').value = patient.data().name;
                 } else {
@@ -238,10 +244,11 @@ window.transactionDateFilterChanged=()=>{
                     dash.style.display = 'none';
                 }
 
-                if(patientTransactions.length) {
+                const scopedTransactions = patientTransactions.filter(entry => entry.data().branch === selectedBranch);
+                if(patient && scopedTransactions.length) {
                     let tBilled = 0;
                     let tPaid = 0;
-                    patientTransactions.forEach(transactionDoc => {
+                    scopedTransactions.forEach(transactionDoc => {
                         const record = transactionDoc.data();
                         if(record.linkedPayrollId) return;
                         if(record.type === 'Sales') tBilled += parseFloat(record.cashOut) || 0;
