@@ -60,7 +60,7 @@ service cloud.firestore {
       function supportedCounter() {
         return collectionName in [
           'appointments', 'branches', 'daily_attendance', 'ledgers', 'patients',
-          'staff', 'therapists', 'transactions', 'estimates'
+          'staff', 'therapists', 'transactions', 'estimates', 'leave_requests'
         ];
       }
 
@@ -143,7 +143,8 @@ service cloud.firestore {
     }
 
     match /leave_requests/{requestId} {
-      allow get, list: if isAdmin() || isUserBranch(resource.data.branch);
+      allow get: if isAdmin() || (resource == null && isBranchUser()) || isUserBranch(resource.data.branch);
+      allow list: if isAdmin() || isUserBranch(resource.data.branch);
       allow create: if isAdmin() || isUserBranch(request.resource.data.branch);
       allow update, delete: if isAdmin();
     }

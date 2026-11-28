@@ -1,7 +1,7 @@
 import { auth, db } from "../../../js/firebase-config.js";
         import { reserveNextDocumentIds } from "../../../js/document-ids.js";
         import { chunkValues, legacyDateValues, normalizeDateKey } from "../../../js/date-utils.js";
-        import { collection, addDoc, getDocs, updateDoc, deleteDoc, doc, query, where, orderBy, setDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+        import { collection, addDoc, getDocs, updateDoc, deleteDoc, doc, query, where, orderBy, setDoc, writeBatch, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
         
         window.attDataCache = {};
         let allEmployees = [];
@@ -139,7 +139,7 @@ import { auth, db } from "../../../js/firebase-config.js";
         }
         window.openLeaveModal = function() {
             document.getElementById('leaveModal').style.display = 'flex';
-            document.getElementById('leaveDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('leaveDate').value = todayString;
         }
         window.closeLeaveModal = function() {
             document.getElementById('leaveModal').style.display = 'none';
@@ -443,6 +443,7 @@ import { auth, db } from "../../../js/firebase-config.js";
         // --- 2. LEAVE REQUESTS LOGIC ---
         window.submitLeaveRequest = async function() {
             const btn = document.getElementById('submitLeaveBtn');
+            if (btn.disabled) return;
             const date = document.getElementById('leaveDate').value;
             const selectEmp = document.getElementById('leaveEmployee');
             const empId = selectEmp.value;
@@ -465,12 +466,18 @@ import { auth, db } from "../../../js/firebase-config.js";
             };
 
             try {
-                await addDoc(collection(db, "leave_requests"), payload);
-                alert("Leave request submitted successfully.");
+                const [leaveId] = await reserveNextDocumentIds(db, "leave_requests", "LEV", 1, isAdmin);
+                const ref = doc(db, "leave_requests", leaveId);
+                await runTransaction(db, async transaction => {
+                    if ((await transaction.get(ref)).exists()) throw new Error("Leave request ID already exists.");
+                    transaction.set(ref, { ...payload, leaveId });
+                });
+                alert("Leave request submitted successfully: " + leaveId);
                 window.closeLeaveModal();
                 window.loadLeaveRequests();
             } catch(e) {
-                alert("Failed to submit request.");
+                console.error("Leave submission failed:", e);
+                alert(e.message || "Failed to submit request.");
             }
 
             btn.innerText = 'Submit Request';
@@ -511,23 +518,42 @@ import { auth, db } from "../../../js/firebase-config.js";
                     if(data.status === 'Approved') badgeCls = 'badge-present';
                     if(data.status === 'Rejected') badgeCls = 'badge-rejected';
 
-                    let actionsHtml = '--';
-                    if (isAdmin && data.status === 'Pending') {
-                        actionsHtml = `
-                            <button class="btn-outline" style="padding: 4px 8px; font-size: 11px; border-color: var(--success); color: var(--success);" onclick="window.approveLeave('${req.id}', '${data.date}', '${data.empId}', '${data.empName}', '${data.empType}', '${data.branch}', '${data.reason}')">Approve</button>
-                            <button class="btn-outline" style="padding: 4px 8px; font-size: 11px; border-color: var(--danger); color: var(--danger); margin-left: 4px;" onclick="window.rejectLeave('${req.id}')">Reject</button>
-                        `;
-                    }
-
                     const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td data-label="Date"><strong>${window.formatDateToDDMMMYYYY(data.date)}</strong></td>
-                        <td data-label="Employee"><strong>${data.empName}</strong><br><span style="font-size: 11px; color: var(--text-muted);">${data.empType}</span></td>
-                        <td data-label="Branch">${data.branch}</td>
-                        <td data-label="Reason">${data.reason}</td>
-                        <td data-label="Status"><span class="badge ${badgeCls}">${data.status}</span></td>
-                        <td class="no-print admin-only-col" data-label="Actions" style="text-align: right;">${actionsHtml}</td>
-                    `;
+                    const cell = (label, value) => {
+                        const td = tr.insertCell();
+                        td.dataset.label = label;
+                        td.textContent = String(value ?? '');
+                        return td;
+                    };
+                    const dateCell = cell('Date', window.formatDateToDDMMMYYYY(data.date));
+                    const idLabel = document.createElement('small');
+                    idLabel.style.display = 'block';
+                    idLabel.textContent = data.leaveId || req.id;
+                    dateCell.appendChild(idLabel);
+                    cell('Employee', [data.empName, data.empType].filter(Boolean).join(' · '));
+                    cell('Branch', data.branch);
+                    cell('Reason', data.reason);
+                    const statusCell = cell('Status', '');
+                    const badge = document.createElement('span');
+                    badge.className = 'badge ' + badgeCls;
+                    badge.textContent = data.status || '';
+                    statusCell.appendChild(badge);
+                    const actions = cell('Actions', '--');
+                    actions.className = 'no-print admin-only-col';
+                    if (isAdmin && data.status === 'Pending') {
+                        actions.textContent = '';
+                        for (const [label, handler] of [
+                            ['Approve', () => window.approveLeave(req.id, data.date, data.empId, data.empName, data.empType, data.branch, data.reason)],
+                            ['Reject', () => window.rejectLeave(req.id)]
+                        ]) {
+                            const button = document.createElement('button');
+                            button.type = 'button';
+                            button.className = 'btn-outline';
+                            button.textContent = label;
+                            button.addEventListener('click', handler);
+                            actions.appendChild(button);
+                        }
+                    }
                     tableBody.appendChild(tr);
                 });
             } catch(e) {
