@@ -107,6 +107,8 @@ service cloud.firestore {
 
     match /ledger_master_links/{linkId} {
       allow read, create: if isAdmin();
+      allow get: if isBranchUser() && resource.data.sourceCollection == 'patients'
+        && isUserBranch(get(/databases/$(database)/documents/patients/$(resource.data.sourceId)).data.branch);
       allow update, delete: if false;
     }
 
@@ -152,6 +154,8 @@ service cloud.firestore {
     }
     match /ledger_masters/{masterId} {
       allow read, create, update: if isAdmin();
+      allow get: if isBranchUser() && resource.data.sourceCollection == 'patients'
+        && isUserBranch(get(/databases/$(database)/documents/patients/$(resource.data.sourceId)).data.branch);
       allow delete: if false;
     }
 
