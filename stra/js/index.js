@@ -150,12 +150,10 @@ onAuthStateChanged(auth, async (user) => {
         const app = document.getElementById('app-container');
         if (app) app.style.visibility = 'visible';
         if (window.currentUser.role === 'admin') {
-            try {
-                await initializeDocumentIdCounters(db);
-            } catch (error) {
-                console.error('Unable to initialize sequential document IDs:', error);
-                alert(`Sequential document IDs could not be initialized: ${error.message}\n\nDeploy the updated firebase/firestore.rules file, then reload and sign in as an administrator to initialize the counters.`);
-            }
+            // Counter initialization must not block navigation; allocation still fails closed.
+            initializeDocumentIdCounters(db).catch(error => {
+                console.error('Sequential ID initialization failed; verify deployed Firestore rules:', error);
+            });
         }
         await window.switchView(window.currentUser.role === 'developer' ? 'view-developer' : 'view-dashboard');
 
