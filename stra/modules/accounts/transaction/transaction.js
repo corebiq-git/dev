@@ -1,4 +1,5 @@
-import { db } from "../../../js/firebase-config.js";
+import { readLedgerTransactions } from "../../../js/ledger-view.js";
+import { auth, db } from "../../../js/firebase-config.js";
         import { reserveNextDocumentIds } from "../../../js/document-ids.js";
         import { collection, query, where, getDocs, updateDoc, deleteDoc, doc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 
@@ -534,9 +535,7 @@ window.transactionDateFilterChanged=()=>{
                 if (!user || (user.role !== 'admin' && (!branch || branch === 'Unknown'))) {
                     throw new Error('Patient report requires a signed-in account with access to transactions.');
                 }
-                const transactions = collection(db, 'transactions');
-                const source = user.role === 'admin' ? transactions : query(transactions, where('branch', '==', branch));
-                const snapshot = await getDocs(source);
+                const snapshot = await readLedgerTransactions(auth.currentUser, user);
                 if (loadId !== reportLoadId) return;
                 reportRecords = snapshot.docs.map(entry => ({ id: entry.id, data: entry.data() }));
                 reportStatus = '';
@@ -811,9 +810,7 @@ window.transactionDateFilterChanged=()=>{
 
             try {
                 const isBranchUser = window.currentUser?.role !== 'admin';
-                const transactionQuery = isBranchUser
-                    ? query(collection(db, "transactions"), where("branch", "==", window.currentUser.branch))
-                    : collection(db, "transactions");
+                const transactionQuery = query(collection(db, "transactions"), where("mobile", "==", mobile), ...(isBranchUser ? [where("branch", "==", window.currentUser.branch)] : []));
                 const snapshot = await getDocs(transactionQuery);
                 const txns = snapshot.docs
                     .map(transactionDoc => transactionDoc.data())
