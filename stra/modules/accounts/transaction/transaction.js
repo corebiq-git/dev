@@ -999,6 +999,10 @@ window.transactionDateFilterChanged=()=>{
                 return alert('You can only save transactions for your assigned branch.');
             }
 
+            const amounts = [cashIn, cashOut].map(Number);
+            if (amounts.some(amount => !Number.isFinite(amount) || amount < 0 || !Number.isSafeInteger(Math.round(amount * 100)) || Math.abs(amount * 100 - Math.round(amount * 100)) > 0.000001)) {
+                return alert('Enter valid non-negative amounts with no more than two decimal places.');
+            }
             saveBtn.innerText = "Saving...";
             saveBtn.disabled = true;
 
@@ -1018,6 +1022,19 @@ window.transactionDateFilterChanged=()=>{
             };
 
             try {
+                // Advisory check only: repeated bank references may be legitimate split payments.
+                const normalizedRef = String(ref || '').trim().toLowerCase();
+                if (mode === 'Bank/UPI' && normalizedRef && !['na', 'n/a', '-', 'auto-bill'].includes(normalizedRef)) {
+                    const ledger = await readLedgerTransactions(auth.currentUser, currentUser);
+                    const repeated = ledger.docs.some(entry => {
+                        const data = entry.data();
+                        return entry.id !== docId && data.branch === branch
+                            && String(data.type || '').trim().toLowerCase() === type.toLowerCase()
+                            && String(data.mode || '').trim().toLowerCase() === mode.toLowerCase()
+                            && String(data.ref || '').trim().toLowerCase() === normalizedRef;
+                    });
+                    if (repeated && !window.confirm('This bank reference already exists for this branch and transaction type. Verify the payment before continuing. Save anyway?')) return;
+                }
                 if(docId) {
                     payload.id = docId;
                     payload.txnId = docId;
@@ -1049,7 +1066,8 @@ window.transactionDateFilterChanged=()=>{
             } catch (error) {
                 console.error("Firebase transaction save failed:", error);
                 alert(error.message || "Failed to save transaction.");
+            } finally {
+                saveBtn.innerText = "Save Transaction";
+                saveBtn.disabled = false;
             }
-            saveBtn.innerText = "Save Transaction";
-            saveBtn.disabled = false;
         }
