@@ -191,12 +191,26 @@ appointmentPopup.addEventListener('click',event=>{
 document.addEventListener('click',event=>{if(!appointmentTool.contains(event.target))closeTools();});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&appointmentTool.classList.contains('open')){closeTools();appointmentTrigger.focus();}});
 document.addEventListener('scroll',event=>{if(appointmentTool.classList.contains('open')&&!appointmentPopup.contains(event.target))closeTools();},true);
-window.addEventListener('resize',()=>{closeTools();window.updateSelectionBar?.();});
-window.visualViewport?.addEventListener('resize',closeTools);
+const appointmentViewActive=()=>document.getElementById('appointment-module')?.closest('.view-section')?.classList.contains('active');
+window.addEventListener('resize',()=>{if(appointmentViewActive()){closeTools();window.updateSelectionBar?.();}});
+window.visualViewport?.addEventListener('resize',()=>{if(appointmentViewActive())closeTools();});
 window.closeModal=id=>document.getElementById(id)?.classList.remove('show');
 
 onAuthStateChanged(auth,user=>{
-  if(!user){document.getElementById('appointment-module').innerHTML='<div style="padding:50px;text-align:center;color:#991B1B">Access denied. Please log in.</div>';return}
+  if(!user){
+    appointmentsLoadVersion++;
+    invalidateAppointmentsRequestCache();
+    clearClientSearch();
+    allAppointments=[];
+    window.appointmentsDataCache={};
+    window.publicBookingRequestsCache={};
+    window.dashboardPendingDuesRequested=false;
+    const root=document.getElementById('appointment-module');
+    if(root)root.hidden=true;
+    return;
+  }
+  const root=document.getElementById('appointment-module');
+  if(root)root.hidden=false;
   window.loadPublicBookingRequests()
     .catch(e=>{console.error('Unable to initialize public booking requests:',e);document.getElementById('publicBookingList').innerHTML='<div class="public-booking-empty" style="color:var(--danger)">Unable to load booking requests. Check Firestore permissions.</div>'});
   window.loadBranchesForApt(); window.loadTherapistsForApt();
@@ -347,14 +361,17 @@ window.canReviewPublicBookingRequest=request=>
   );
 window.loadPublicBookingRequests=async()=>{
   const list=document.getElementById('publicBookingList');
+  const requestUid=auth.currentUser?.uid;
   list.innerHTML='<div class="public-booking-empty">Loading public booking requests…</div>';
   try{
     if(!window.currentUser)throw new Error('Your account profile is not available.');
     const scope=patientBranchFilters(window.currentUser,where);
     const snapshot=await getDocs(query(collection(db,'booking_requests'),...scope,where('status','==','pending')));
+    if(!requestUid||auth.currentUser?.uid!==requestUid)return;
     window.publicBookingRequestsCache=Object.fromEntries(snapshot.docs.map(item=>[item.id,item.data()]));
     window.renderPublicBookingRequests();
   }catch(error){
+    if(!requestUid||auth.currentUser?.uid!==requestUid)return;
     console.error('Public booking request load failed:',error);
     document.getElementById('publicBookingCount').textContent='!';
     list.innerHTML='<div class="public-booking-empty" style="color:var(--danger)">Unable to load requests. Check deployed Firestore rules.</div>';
@@ -500,6 +517,7 @@ window.declinePublicBooking=async requestId=>{
 
 window.loadAppointments=async()=>{
   const requestVersion=++appointmentsLoadVersion;
+  const requestUid=auth.currentUser?.uid;
   const report=document.getElementById('therapistWiseReportContent');
   report.innerHTML='<div class="empty">Loading appointments...</div>';
   try{
@@ -543,7 +561,7 @@ window.loadAppointments=async()=>{
       });
     }
     const snap=await request;
-    if(requestVersion!==appointmentsLoadVersion)return;
+    if(requestVersion!==appointmentsLoadVersion||!requestUid||auth.currentUser?.uid!==requestUid)return;
     allAppointments=deduplicateAppointments(snap.docs.map(item=>{
       const data=item.data();
       return {id:item.id,data:{...data,date:normalizeDateKey(data.date)||data.date}};
@@ -556,19 +574,19 @@ window.loadAppointments=async()=>{
     }else{
       try{
         const todaySnapshot=await getDocs(query(collection(db,'appointments'),where('date','in',[...new Set([todayISO(),...legacyDateValues(todayISO(),todayISO())])]),...(branch?[where('branch','==',branch)]:[])));
-        if(requestVersion===appointmentsLoadVersion){
+        if(requestVersion===appointmentsLoadVersion&&requestUid&&auth.currentUser?.uid===requestUid){
           updateKPIs(deduplicateAppointments(todaySnapshot.docs.map(item=>({id:item.id,data:item.data()}))));
         }
       }catch(error){
         console.error('Unable to load today appointment totals:',error);
-        if(requestVersion===appointmentsLoadVersion){
+        if(requestVersion===appointmentsLoadVersion&&requestUid&&auth.currentUser?.uid===requestUid){
           ['kpiCompleted','kpiPending'].forEach(id=>document.getElementById(id).textContent='—');
         }
       }
     }
     return allAppointments;
   }catch(e){
-    if(requestVersion!==appointmentsLoadVersion)return;
+    if(requestVersion!==appointmentsLoadVersion||!requestUid||auth.currentUser?.uid!==requestUid)return;
     console.error('Appointment load failed:',e);
     const detail=e?.code==='permission-denied'
       ?'Firestore denied this query. Confirm the deployed appointments rule allows this user branch and that the user profile branch exactly matches appointment.branch.'
