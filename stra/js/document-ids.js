@@ -131,7 +131,10 @@ export async function advanceDocumentIdCounter(db, collectionName, prefix, ids, 
     prefix = DOCUMENT_ID_CONFIG.find(item => item.collection === collectionName)?.prefix || prefix;
     const { separator, minDigits } = getDocumentIdFormat(collectionName);
     const highestImported = ids
-        .map(id => parseDocumentId(id, prefix, separator, minDigits))
+        .map(id => {
+            const legacy = {branches:['BRA','-',4],staff:['STA','-',4],ledgers:['LD/COREBIQ','/',3]}[collectionName];
+            return parseDocumentId(id, prefix, separator, minDigits) ?? (legacy ? parseDocumentId(id, ...legacy) : null);
+        })
         .filter(Number.isSafeInteger)
         .reduce((highest, number) => Math.max(highest, number), 0);
     if (!highestImported) return;
