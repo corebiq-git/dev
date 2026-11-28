@@ -1,6 +1,6 @@
 import { indianMobileDigits } from '../../../js/indian-phone.mjs';
 import { normalizePatientName, patientBranchFilters } from '../../../js/patient-search.mjs';
-import { db } from "../../../js/firebase-config.js";
+import { auth, db } from "../../../js/firebase-config.js";
         import { reserveNextDocumentIds } from "../../../js/document-ids.js";
         import { collection, query, where, limit, getDocs, doc, updateDoc, deleteDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
         let patientSort = { key: 'time', direction: 'desc' };
@@ -128,7 +128,12 @@ import { db } from "../../../js/firebase-config.js";
         });
 
         // --- 0. LOAD BRANCHES (UPDATED FOR ROLE BASED ACCESS) ---
+        let loadBranchesForPatientVersion = 0;
         window.loadBranchesForPatient = async function() {
+            const requestUid = auth.currentUser?.uid;
+            const requestVersion = ++loadBranchesForPatientVersion;
+            const isCurrent = () => !!requestUid && auth.currentUser?.uid === requestUid && requestVersion === loadBranchesForPatientVersion;
+            if (!requestUid) return;
             const select = document.getElementById('patientBranch');
             const filterSelect = document.getElementById('filterBranch');
             
@@ -148,6 +153,7 @@ import { db } from "../../../js/firebase-config.js";
             // Normal flow for Admin
             try {
                 const snap = await getDocs(collection(db, "branches"));
+                if (!isCurrent()) return;
                 let branchList = [];
                 
                 snap.forEach(doc => {
@@ -164,6 +170,7 @@ import { db } from "../../../js/firebase-config.js";
                     filterSelect.appendChild(new Option(bName, bName));
                 });
             } catch(e) {
+                if (!isCurrent()) return;
                 console.error("Error loading branches", e);
                 select.innerHTML = '<option value="">Select Branch</option><option value="Mahe">Mahe</option>';
             }
@@ -308,7 +315,12 @@ import { db } from "../../../js/firebase-config.js";
         }
 
         // --- 3. LOAD PATIENTS (UPDATED FOR ROLE BASED ACCESS) ---
+        let loadPatientsVersion = 0;
         window.loadPatients = async function() {
+            const requestUid = auth.currentUser?.uid;
+            const requestVersion = ++loadPatientsVersion;
+            const isCurrent = () => !!requestUid && auth.currentUser?.uid === requestUid && requestVersion === loadPatientsVersion;
+            if (!requestUid) return;
             const tableBody = document.getElementById('patientTableBody');
             tableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 20px;">Loading patients...</td></tr>';
 
@@ -322,6 +334,7 @@ import { db } from "../../../js/firebase-config.js";
                 }
 
                 const querySnapshot = await getDocs(q);
+                if (!isCurrent()) return;
                 tableBody.innerHTML = ''; 
                 
                 if (querySnapshot.empty) {
@@ -394,6 +407,7 @@ import { db } from "../../../js/firebase-config.js";
                 window.filterAndSortTable();
 
             } catch (error) {
+                if (!isCurrent()) return;
                 console.error("Firebase Read Error:", error);
                 tableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 20px; color: var(--danger);">Error loading data.</td></tr>';
             }
