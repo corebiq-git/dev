@@ -60,7 +60,7 @@ service cloud.firestore {
       function supportedCounter() {
         return collectionName in [
           'appointments', 'branches', 'daily_attendance', 'ledgers', 'patients',
-          'staff', 'therapists', 'transactions', 'estimates', 'leave_requests', 'ledger_categories', 'ledger_masters'
+          'staff', 'therapists', 'transactions', 'estimates', 'leave_requests', 'ledger_categories', 'ledger_masters', 'payroll'
         ];
       }
 
@@ -110,6 +110,14 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /payroll/{payrollId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+    match /payroll_keys/{keyId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
     match /ledger_masters/{masterId} {
       allow read, create, update: if isAdmin();
       allow delete: if false;

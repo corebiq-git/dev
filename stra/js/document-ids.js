@@ -16,6 +16,7 @@ export const DOCUMENT_ID_CONFIG = Object.freeze([
     { collection: 'ledger_categories', prefix: 'LDC', sourceField: 'categoryId' },
     { collection: 'ledger_masters', prefix: 'LDM' },
     { collection: 'ledgers', prefix: 'LDR', sourceField: 'ledgerNo' },
+    { collection: 'payroll', prefix: 'PAY' },
     { collection: 'patients', prefix: 'PAT' },
     { collection: 'staff', prefix: 'STF' },
     { collection: 'therapists', prefix: 'THE' },

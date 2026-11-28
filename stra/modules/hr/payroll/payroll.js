@@ -1,6 +1,8 @@
-import {db} from '../../../js/firebase-config.js';
-import {collection,getDocs,query,where} from 'https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js';
+import {auth,db} from '../../../js/firebase-config.js';
+import {collection,getDocs,query,where,doc,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js';
 import {normalizeDateKey} from '../../../js/date-utils.js';
+import {reserveNextDocumentIds} from '../../../js/document-ids.js';
+import {ensureLedgerMaster} from '../../../js/ledger-master-service.js';
 const root=document.getElementById('payroll-module');
 if(root && window.currentUser?.role==='admin'){
 const el=id=>root.querySelector('#'+id);
@@ -11,11 +13,39 @@ el('payroll-add').onclick=()=>{el('payroll-draft').showModal();el('payroll-perso
 el('payroll-close').onclick=()=>{el('payroll-draft').close();};
 el('payroll-month').value=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit'}).format(new Date());
 let selectedMonth=el('payroll-month').value;let seq=0;const requests=new Map();
-const loadAttendance=async()=>{const token=++seq;const person=people.find(p=>p.id===el('payroll-person').value);const box=el('payroll-attendance');if(!person){box.textContent='Select a person to view monthly attendance.';return;}box.textContent='Loading attendance…';try{const key=selectedMonth;let req=requests.get(key);if(!req){const [y,m]=key.split('-').map(Number);const last=new Date(y,m,0).getDate();req=getDocs(query(collection(db,'daily_attendance'),where('date','>=',key+'-01'),where('date','<=',key+'-'+last)));requests.set(key,req);req.catch(()=>requests.delete(key));}const snap=await req;if(token!==seq)return;const days=new Map();for(const d of snap.docs){const x=d.data();const type=String(x.empType||'').toLowerCase();if(type!==(person.type==='staff'?'staff':'therapist')||!person.legacyIds.includes(String(x.empId)))continue;const date=normalizeDateKey(x.date);if(!date||!date.startsWith(key))continue;const old=days.get(date);const time=v=>v?.toMillis?.()||Date.parse(v||'')||0;if(!old||time(x.updatedAt||x.createdAt)>=time(old.updatedAt||old.createdAt))days.set(date,x);}const count=status=>[...days.values()].filter(x=>String(x.status).toLowerCase()===status).length;box.textContent='Attendance records: '+days.size+'\nPresent: '+count('present')+'  |  Absent: '+count('absent')+'\nHalf-day: '+count('half-day')+'  |  Leave: '+count('leave');}catch(e){if(token===seq)box.textContent='Attendance unavailable. Please retry.';}};
+const loadAttendance=async()=>{const token=++seq;const person=people.find(p=>p.id===el('payroll-person').value);const box=el('payroll-attendance');if(!person){box.textContent='Select a person to view monthly attendance.';return;}box.textContent='Loading attendance…';try{const key=selectedMonth;let req=requests.get(key);if(!req){const [y,m]=key.split('-').map(Number);const last=new Date(y,m,0).getDate();req=getDocs(query(collection(db,'daily_attendance'),where('date','>=',key+'-01'),where('date','<=',key+'-'+last)));requests.set(key,req);req.catch(()=>requests.delete(key));}const snap=await req;if(token!==seq)return;const days=new Map();for(const d of snap.docs){const x=d.data();const type=String(x.empType||'').toLowerCase();if(type!==(person.type==='staff'?'staff':'therapist')||!person.legacyIds.includes(String(x.empId)))continue;const date=normalizeDateKey(x.date);if(!date||!date.startsWith(key))continue;const old=days.get(date);const time=v=>v?.toMillis?.()||Date.parse(v||'')||0;if(String(x.branch||'')!==person.branch)continue;if(!old||time(x.updatedAt||x.createdAt)>=time(old.updatedAt||old.createdAt))days.set(date,x);}const count=status=>[...days.values()].filter(x=>String(x.status).toLowerCase()===status).length;box.textContent='Attendance records: '+days.size+'\nPresent: '+count('present')+'  |  Absent: '+count('absent')+'\nHalf-day: '+count('half-day')+'  |  Leave: '+count('leave');}catch(e){if(token===seq)box.textContent='Attendance unavailable. Please retry.';}};
 const todayParts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',year:'numeric',month:'numeric'}).formatToParts(new Date());const nowYear=Number(todayParts.find(p=>p.type==='year').value),nowMonth=Number(todayParts.find(p=>p.type==='month').value);const currentFY=nowMonth<4?nowYear-1:nowYear;const cutoff=new Date(nowYear,nowMonth-2,1);const lastKey=cutoff.getFullYear()+'-'+String(cutoff.getMonth()+1).padStart(2,'0');const fySelect=el('payroll-fy');fySelect.replaceChildren();for(let y=Math.min(2025,currentFY);y<=currentFY;y++){const o=document.createElement('option');o.value=String(y);o.textContent=y+'–'+String(y+1).slice(-2);fySelect.append(o);}fySelect.value=String(currentFY);selectedMonth=lastKey;
 const calendar=()=>{const fy=Number(fySelect.value),select=el('payroll-calendar');select.replaceChildren();for(let i=0;i<12;i++){const date=new Date(fy,3+i,1);const key=date.getFullYear()+'-'+String(date.getMonth()+1).padStart(2,'0');if(key>lastKey)continue;const o=document.createElement('option');o.value=key;o.textContent=date.toLocaleDateString('en-GB',{month:'long',year:'numeric'});select.append(o);}if(![...select.options].some(o=>o.value===selectedMonth))selectedMonth=select.options[select.options.length-1]?.value||'';select.value=selectedMonth;el('payroll-month').value=selectedMonth;el('payroll-add').disabled=!selectedMonth;if(!selectedMonth){const o=document.createElement('option');o.textContent='No completed months';o.value='';select.append(o);}select.disabled=!selectedMonth;};
-fySelect.onchange=()=>{calendar();loadAttendance();};el('payroll-calendar').onchange=()=>{selectedMonth=el('payroll-calendar').value;el('payroll-month').value=selectedMonth;loadAttendance();};el('payroll-person').onchange=loadAttendance;calendar();
+fySelect.onchange=()=>{calendar();loadAttendance();loadPayroll();};el('payroll-calendar').onchange=()=>{selectedMonth=el('payroll-calendar').value;el('payroll-month').value=selectedMonth;loadAttendance();loadPayroll();};el('payroll-person').onchange=loadAttendance;calendar();
 const calculate=()=>{const val=id=>Math.max(0,Number(el(id).value)||0);el('payroll-net').textContent=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(val('payroll-basic')+val('payroll-allowance')-val('payroll-deduction'));};
 for(const id of ['payroll-basic','payroll-allowance','payroll-deduction'])el(id).addEventListener('input',calculate);
+let payrollVersion=0;
+const currency=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n/100);
+async function loadPayroll(){
+ const v=++payrollVersion,uid=auth.currentUser?.uid,month=selectedMonth,list=el('payroll-records');
+ list.replaceChildren();const tiles=root.querySelectorAll('.payroll-tile strong');tiles.forEach(t=>t.textContent='—');
+ if(!uid||!month||window.currentUser?.role!=='admin')return;
+ try{const snap=await getDocs(query(collection(db,'payroll'),where('month','==',month)));if(v!==payrollVersion||auth.currentUser?.uid!==uid)return;
+ let net=0,deductions=0;for(const item of snap.docs){const d=item.data();net+=Number(d.netPaise)||0;deductions+=Number(d.deductionPaise)||0;const row=document.createElement('div');row.className='payroll-person';row.textContent=[item.id,d.name,currency(d.netPaise),'Draft'].join(' · ');list.append(row);}
+ [net,0,net,deductions].forEach((n,i)=>tiles[i].textContent=currency(n));
+ }catch(e){if(v===payrollVersion&&auth.currentUser?.uid===uid)list.textContent='Unable to load payroll: '+e.message;}
+}
+el('payroll-save').onclick=async()=>{
+ const btn=el('payroll-save'),status=el('payroll-save-status'),uid=auth.currentUser?.uid;
+ if(btn.disabled||!uid||window.currentUser?.role!=='admin')return;
+ const person=people.find(p=>p.id===el('payroll-person').value),month=selectedMonth;
+ const amounts=['payroll-basic','payroll-allowance','payroll-deduction'].map(id=>Math.round(Number(el(id).value||0)*100));
+ const [basicPaise,allowancePaise,deductionPaise]=amounts,netPaise=basicPaise+allowancePaise-deductionPaise;
+ if(!person||!month||month>lastKey||amounts.some(n=>!Number.isSafeInteger(n)||n<0)||!Number.isSafeInteger(netPaise)||netPaise<0){status.textContent='Select a person and completed month, and enter valid salary amounts.';return;}
+ btn.disabled=true;status.textContent='Saving draft…';
+ try{const sourceId=person.id.slice(person.type.length+1),masterId=await ensureLedgerMaster(person.type,sourceId,person.name);
+ const [id]=await reserveNextDocumentIds(db,'payroll','PAY',1,true);
+ const ref=doc(db,'payroll',id),key=doc(db,'payroll_keys',encodeURIComponent(person.id+':'+month));
+ if(auth.currentUser?.uid!==uid)throw Error('Account changed.');
+ await runTransaction(db,async tx=>{const [existing,lock]=await Promise.all([tx.get(ref),tx.get(key)]);if(existing.exists()||lock.exists())throw Error('Payroll draft already exists for this employee and month.');tx.set(ref,{id,sourceCollection:person.type,sourceId,name:person.name,branch:person.branch,month,masterId,basicPaise,allowancePaise,deductionPaise,netPaise,status:'Draft',createdAt:serverTimestamp(),createdBy:uid});tx.set(key,{payrollId:id});});
+ status.textContent='Saved '+id;await loadPayroll();
+ }catch(e){status.textContent=e.message;}finally{btn.disabled=false;}
+};
+loadPayroll();
 const types=['staff','therapists'];Promise.allSettled(types.map(t=>getDocs(collection(db,t)))).then(results=>{if(!root.isConnected||window.currentUser?.role!=='admin')return;people=results.flatMap((r,i)=>r.status==='fulfilled'?r.value.docs.map(d=>({id:types[i]+':'+d.id,type:types[i],name:String(d.data().name||'Unnamed'),branch:String(d.data().branch||''),legacyIds:[d.id,d.data().id,d.data().empId,d.data().therapistId].filter(Boolean).map(String)})):[]).sort((a,b)=>a.name.localeCompare(b.name));for(const p of people){const opt=document.createElement('option');opt.value=p.id;opt.textContent=p.name+' · '+(p.type==='staff'?'Employee':'Therapist')+(p.branch?' · '+p.branch:'');el('payroll-person').append(opt);}el('payroll-directory-status').textContent=results.some(r=>r.status==='rejected')?'Some directory records could not be loaded.':people.length+' people';render();});
 }
