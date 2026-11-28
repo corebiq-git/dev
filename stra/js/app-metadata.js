@@ -13,6 +13,7 @@ export const APP_METADATA = Object.freeze({
         'view-transaction': 'modules/accounts/transaction/transaction.html',
         'view-cash-ledger': 'modules/accounts/cash/cash.html',
         'view-bank-ledger': 'modules/accounts/bank/bank.html',
+        'view-ledger-master': 'modules/accounts/ledger-master/ledger-master.html',
         'view-ledgers': 'modules/accounts/ledgers/ledgers.html',
         'view-branches': 'modules/settings/branches/branches.html',
         'view-therapist': 'modules/hr/therapist/therapist.html',

@@ -60,7 +60,7 @@ service cloud.firestore {
       function supportedCounter() {
         return collectionName in [
           'appointments', 'branches', 'daily_attendance', 'ledgers', 'patients',
-          'staff', 'therapists', 'transactions', 'estimates', 'leave_requests', 'ledger_categories'
+          'staff', 'therapists', 'transactions', 'estimates', 'leave_requests', 'ledger_categories', 'ledger_masters'
         ];
       }
 
@@ -103,6 +103,16 @@ service cloud.firestore {
 
     match /ledger_categories/{document=**} {
       allow read, write, delete: if isAdmin();
+    }
+
+    match /ledger_master_links/{linkId} {
+      allow read, create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /ledger_masters/{masterId} {
+      allow read, create, update: if isAdmin();
+      allow delete: if false;
     }
 
     match /ledgers/{document=**} {
