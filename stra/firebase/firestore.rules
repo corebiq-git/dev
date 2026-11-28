@@ -263,6 +263,7 @@ service cloud.firestore {
       allow update: if !('linkedPayrollId' in resource.data)
         && !('linkedPayrollId' in request.resource.data)
         && request.resource.data.get('linkedAptId', '') == resource.data.get('linkedAptId', '')
+        && request.resource.data.get('masterId', '') == resource.data.get('masterId', '')
         && (isAdmin() || (isUserBranch(resource.data.branch) && isUserBranch(request.resource.data.branch)))
         && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['patientLinkReviewedAt','patientLinkReviewedBy','patientId'])
           || (isAdmin()
