@@ -871,19 +871,29 @@ window.saveAppointment=async()=>{
     alert(`Failed to save appointment: ${detail}`);
   }finally{btn.disabled=false;btn.textContent=id?'Update Appointment':'Save Appointment'}
 };
-window.syncTransactions=async(aptId,payload)=>{
+const pendingAppointmentSyncs=new Map();
+window.syncTransactions=(aptId,payload)=>{
+  const previous=pendingAppointmentSyncs.get(aptId)||Promise.resolve();
+  const pending=previous.catch(()=>{}).then(()=>syncAppointmentTransactions(aptId,payload));
+  pendingAppointmentSyncs.set(aptId,pending);
+  const release=()=>{if(pendingAppointmentSyncs.get(aptId)===pending)pendingAppointmentSyncs.delete(aptId)};
+  pending.then(release,release);
+  return pending;
+};
+async function syncAppointmentTransactions(aptId,payload){
   let linkedQuery=query(collection(db,'transactions'),where('linkedAptId','==',aptId));
   if(window.currentUser&&window.currentUser.role!=='admin'){
     linkedQuery=query(collection(db,'transactions'),where('linkedAptId','==',aptId),where('branch','==',window.currentUser.branch));
   }
   const snapshot=await getDocs(linkedQuery);
-  let sale=null,receipt=null,receiptData=null;
+  let sale=null,receipt=null,receiptData=null,saleCount=0,receiptCount=0;
   snapshot.forEach(transactionDoc=>{
     const data=transactionDoc.data();
     const type=String(data.type||'').toLowerCase();
-    if(type==='sales'&&!sale)sale=transactionDoc.id;
-    if(type==='receipt'&&!receipt){receipt=transactionDoc.id;receiptData=data}
+    if(type==='sales'){saleCount++;if(!sale)sale=transactionDoc.id;}
+    if(type==='receipt'){receiptCount++;if(!receipt){receipt=transactionDoc.id;receiptData=data}}
   });
+  if(saleCount>1||receiptCount>1)throw new Error('Multiple linked transactions found. Reconcile appointment transactions before automatic synchronization.');
   const mode=payload.paymentMode||'Cash';
   const invoiceNo=payload.invoiceNo||`INV-${aptId}`;
   const fee=Number(payload.fee)||0;
@@ -983,12 +993,13 @@ window.openInvoiceTemplate=async(id,action='view')=>{
       linkedQuery=query(collection(db,'transactions'),where('linkedAptId','==',id),where('branch','==',window.currentUser.branch));
     }
     const linkedSnapshot=await getDocs(linkedQuery);
-    let billed=0,advance=0,hasSales=false,hasReceipts=false;
+    let billed=0,advance=0,hasSales=false,hasReceipts=false,salesCount=0;
     linkedSnapshot.forEach(transactionDoc=>{
       const transaction=transactionDoc.data();
       const type=String(transaction.type||'').toLowerCase();
       if(type==='sales'){
         hasSales=true;
+        salesCount++;
         billed+=Number(transaction.cashOut)||0;
         invoiceData.invoiceNo=transaction.invoiceNo||invoiceData.invoiceNo;
         invoiceData.billDate=transaction.date||invoiceData.billDate;
@@ -997,6 +1008,7 @@ window.openInvoiceTemplate=async(id,action='view')=>{
         advance+=Number(transaction.cashIn)||0;
       }
     });
+    if(salesCount>1)return alert('Multiple linked sales found. Reconcile the appointment bill before generating an invoice.');
     invoiceData.fee=hasSales?billed:Number(d.fee??d.totalFee)||0;
     invoiceData.advance=hasReceipts?advance:Number(d.advance)||0;
   }catch(error){
