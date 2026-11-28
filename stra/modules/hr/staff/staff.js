@@ -1,3 +1,4 @@
+import {tryLedgerMaster} from '../../../js/ledger-master-service.js';
 import { auth, db } from "../../../js/firebase-config.js";
         import { reserveNextDocumentIds } from "../../../js/document-ids.js";
         import { collection, getDocs, updateDoc, deleteDoc, doc, query, where, setDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
@@ -202,7 +203,8 @@ import { auth, db } from "../../../js/firebase-config.js";
             try {
                 if(docId) {
                     await updateDoc(doc(db, "staff", docId), payload);
-                    alert("Staff updated successfully!");
+                    const masterId = await tryLedgerMaster('staff', docId, payload.name);
+                    alert("Staff updated successfully!" + (window.currentUser?.role === 'admin' && !masterId ? "\nLedger Master link pending." : ""));
                 } else {
                     const [generatedId] = await reserveNextDocumentIds(
                         db, 'staff', 'STF', 1, window.currentUser?.role === 'admin'
@@ -211,7 +213,8 @@ import { auth, db } from "../../../js/firebase-config.js";
                     payload.empId = generatedId;
                     payload.createdAt = new Date();
                     await setDoc(doc(db, 'staff', generatedId), payload);
-                    alert("New Staff added successfully!");
+                    const masterId = await tryLedgerMaster('staff', generatedId, payload.name);
+                    alert("New Staff added successfully!" + (window.currentUser?.role === 'admin' && !masterId ? "\nLedger Master link pending." : ""));
                 }
 
                 window.clearStaffForm();

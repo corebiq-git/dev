@@ -1,3 +1,4 @@
+import {tryLedgerMaster} from '../../../js/ledger-master-service.js';
 // 1. Import from your central config instead of re-initializing Firebase
         import { auth, db } from '../../../js/firebase-config.js'; 
         import { onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
@@ -9,16 +10,13 @@
         // --- AUTHENTICATION GATEKEEPER ---
         onAuthStateChanged(auth, (user) => {
             if (!user) {
-                // User is NOT logged in. Destroy the module content and show a warning.
-                document.getElementById('therapist-module').innerHTML = `
-                    <div style="text-align: center; padding: 60px 20px; background: #FEF2F2; border-radius: 16px; border: 1px solid #FCA5A5; margin-top: 20px;">
-                        <span class="material-symbols-rounded" style="font-size: 48px; color: #EF4444; margin-bottom: 12px;">gpp_bad</span>
-                        <h2 style="color: #991B1B; margin-bottom: 8px;">Access Denied</h2>
-                        <p style="color: #7F1D1D; font-size: 14px;">You must be logged into the administrative dashboard to view this module.</p>
-                    </div>
-                `;
-                return; 
+                window.therapistDataCache = {};
+                const root = document.getElementById('therapist-module');
+                if (root) root.hidden = true;
+                return;
             }
+            const root = document.getElementById('therapist-module');
+            if (root) root.hidden = false;
 
             // User IS logged in. Proceed with bootstrapping the module.
             window.loadBranchesForDropdown();
@@ -225,7 +223,8 @@
             try {
                 if(docId) {
                     await updateDoc(doc(db, "therapists", docId), payload);
-                    alert("Therapist updated successfully!");
+                    const masterId = await tryLedgerMaster('therapists', docId, payload.name);
+                    alert("Therapist updated successfully!" + (window.currentUser?.role === 'admin' && !masterId ? "\nLedger Master link pending." : ""));
                 } else {
                     const [generatedId] = await reserveNextDocumentIds(
                         db, 'therapists', 'THE', 1, window.currentUser?.role === 'admin'
@@ -234,7 +233,8 @@
                     payload.therapistId = generatedId;
                     payload.createdAt = new Date();
                     await setDoc(doc(db, 'therapists', generatedId), payload);
-                    alert("New Therapist added successfully!");
+                    const masterId = await tryLedgerMaster('therapists', generatedId, payload.name);
+                    alert("New Therapist added successfully!" + (window.currentUser?.role === 'admin' && !masterId ? "\nLedger Master link pending." : ""));
                 }
 
                 window.clearTherapistForm();
