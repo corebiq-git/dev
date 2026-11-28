@@ -893,12 +893,13 @@ async function createLinkedTransactionOnce(aptId, slot, payload) {
     return candidate;
   });
 }
+function readLinkedAppointmentTransactions(aptId) {
+  const user=window.currentUser;
+  if(!user || (user.role!=='admin'&&!user.branch)) throw new Error('Branch access unavailable.');
+  return getDocs(query(collection(db,'transactions'),where('linkedAptId','==',aptId),...(user.role==='admin'?[]:[where('branch','==',user.branch)])));
+}
 async function syncAppointmentTransactions(aptId,payload){
-  let linkedQuery=query(collection(db,'transactions'),where('linkedAptId','==',aptId));
-  if(window.currentUser&&window.currentUser.role!=='admin'){
-    linkedQuery=query(collection(db,'transactions'),where('linkedAptId','==',aptId),where('branch','==',window.currentUser.branch));
-  }
-  const snapshot=await getDocs(linkedQuery);
+  const snapshot=await readLinkedAppointmentTransactions(aptId);
   let sale=null,receipt=null,receiptData=null,saleCount=0,receiptCount=0;
   snapshot.forEach(transactionDoc=>{
     const data=transactionDoc.data();
@@ -999,11 +1000,7 @@ window.openInvoiceTemplate=async(id,action='view')=>{
     patientLinkError='Patient mobile number is missing; patient profile could not be linked.';
   }
   try{
-    let linkedQuery=query(collection(db,'transactions'),where('linkedAptId','==',id));
-    if(window.currentUser&&window.currentUser.role!=='admin'){
-      linkedQuery=query(collection(db,'transactions'),where('linkedAptId','==',id),where('branch','==',window.currentUser.branch));
-    }
-    const linkedSnapshot=await getDocs(linkedQuery);
+    const linkedSnapshot=await readLinkedAppointmentTransactions(id);
     let billed=0,advance=0,hasSales=false,hasReceipts=false,salesCount=0;
     linkedSnapshot.forEach(transactionDoc=>{
       const transaction=transactionDoc.data();
