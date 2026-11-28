@@ -1,4 +1,5 @@
-import { db } from '../../../js/firebase-config.js'; 
+import { readLedgerTransactions } from '../../../js/ledger-view.js';
+import { auth, db } from '../../../js/firebase-config.js'; 
         import { collection, addDoc, query, where, getDocs, updateDoc, deleteDoc, doc, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
         import { getNextDocumentIdPreview, reserveNextDocumentIds } from '../../../js/document-ids.js';
 
@@ -66,15 +67,13 @@ import { db } from '../../../js/firebase-config.js';
                 const user = window.currentUser;
                 if(!user) throw new Error('User profile is not ready.');
                 let patientsQuery = collection(db, 'patients');
-                let transactionsQuery = collection(db, 'transactions');
                 if(user.role !== 'admin') {
                     if(!user.branch) throw new Error('Your account does not have an assigned branch.');
                     patientsQuery = query(patientsQuery, where('branch', '==', user.branch));
-                    transactionsQuery = query(transactionsQuery, where('branch', '==', user.branch));
                 }
                 const [patientSnapshot, transactionSnapshot] = await Promise.all([
                     getDocs(patientsQuery),
-                    getDocs(transactionsQuery)
+                    readLedgerTransactions(auth.currentUser, user)
                 ]);
                 const totalsByMobile = new Map();
                 let cashBalance = 0;
