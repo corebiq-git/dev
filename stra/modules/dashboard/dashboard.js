@@ -1086,24 +1086,35 @@ window.fetchDashboardData = async function() {
             String(item.status || '').toLowerCase() !== 'cancelled'
         );
 
-        // Appointment-date cohort: allocate recorded advances to the current appointment fee only.
-        // Excess may represent prior dues or an erroneous entry; never count it as current fee revenue.
-        const paise = value => { const n=Number(value ?? 0); return Number.isFinite(n)&&n>=0&&Number.isSafeInteger(Math.round(n*100))?Math.round(n*100):null; };
-        let revenue=0,received=0,due=0,invalid=0,excess=0;
+        // Reconcile the selected appointment cohort against linked receipts across all dates.
+        const paise=value=>{if(value===null||value===undefined||value==='')return null;const n=Number(value);return Number.isFinite(n)&&n>=0&&Number.isSafeInteger(Math.round(n*100))?Math.round(n*100):null;};
+        let revenue=0,received=0,due=0,invalid=0,issues=0;
+        const linked=new Map(), ids=billableAppointments.map(x=>x.id);
+        const profile=window.currentUser, admin=profile?.role==='admin';
+        let receiptsAvailable=true;
+        try{
+            for(let i=0;i<ids.length;i+=30){
+                const batch=ids.slice(i,i+30);
+                const snap=await sharedDashboardRead(['fee-reconcile',batch],()=>getDocs(query(collection(db,'transactions'),where('linkedAptId','in',batch),...(!admin?[where('branch','==',profile.branch)]:[]))));
+                if(requestSequence!==dashboardRequestSequence)return;
+                for(const doc of snap.docs){const d=doc.data();if(d.linkedPayrollId)continue;const records=linked.get(d.linkedAptId)||[];records.push(d);linked.set(d.linkedAptId,records);}
+            }
+        }catch(e){receiptsAvailable=false;console.error('Fee reconciliation unavailable',e);}
+        if(requestSequence!==dashboardRequestSequence)return;
         for(const item of billableAppointments){
-            const fee=paise(item.fee ?? item.totalFee),advance=paise(item.advance);
-            if(fee===null||advance===null){invalid++;continue;}
-            revenue+=fee;
-            const allocated=Math.min(fee,advance);
-            received+=allocated;due+=fee-allocated;
-            if(advance>fee)excess++;
+            const fee=paise(item.fee??item.totalFee);if(fee===null){invalid++;continue;}revenue+=fee;
+            const records=linked.get(item.id)||[],sales=records.filter(d=>d.type==='Sales'),receipts=records.filter(d=>d.type==='Receipt');
+            const advance=paise(item.advance??0),amounts=receipts.map(d=>paise(d.cashIn));
+            if(records.some(d=>d.branch!==item.branch)||sales.length>1||receipts.length>1||amounts.some(n=>n===null)||advance===null||(!receipts.length&&advance>0)||sales.some(d=>paise(d.cashOut)!==fee)){issues++;continue;}
+            const paid=amounts.reduce((a,b)=>a+b,0);
+            if(paid>fee||paid!==advance){issues++;continue;}
+            received+=paid;due+=fee-paid;
         }
-        const formatDashboardMoney = amount => window.formatCorebiqCurrency
-            ? window.formatCorebiqCurrency(amount/100)
-            : '₹'+(amount/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
-        for(const [id,value] of [['dashboardFeeRevenue',revenue],['dashboardFeeReceived',received],['dashboardFeeDue',due]])document.getElementById(id).textContent=invalid?'—':formatDashboardMoney(value);
+        const formatDashboardMoney=amount=>window.formatCorebiqCurrency?window.formatCorebiqCurrency(amount/100):'₹'+(amount/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+        document.getElementById('dashboardFeeRevenue').textContent=invalid?'—':formatDashboardMoney(revenue);
+        for(const [id,value] of [['dashboardFeeReceived',received],['dashboardFeeDue',due]])document.getElementById(id).textContent=invalid||issues||!receiptsAvailable?'—':formatDashboardMoney(value);
         const warning=document.getElementById('dashboardFeeWarning');
-        if(warning){warning.hidden=!(invalid||excess);warning.textContent=invalid?invalid+' appointment(s) have invalid fee data. Totals unavailable.':excess+' appointment(s) have advances above their fee. Excess excluded; reconcile receipts and prior dues.';}
+        if(warning){warning.hidden=false;warning.textContent=!receiptsAvailable?'Linked receipts unavailable. Check permissions and indexes.':invalid||issues?(invalid+issues)+' appointment(s) require fee or receipt reconciliation. Received and due withheld.':'Received and due reflect linked receipts for appointments on this date, including receipts recorded on other dates.';}
         const activity = [
             ...appointments.map(x=>({title:'Appointment · '+(x.status||'Pending'), branch:x.branch, time:x.updatedAt||x.createdAt, target:'view-appointments', icon:'calendar-check'})),
             ...[...attendanceByEmployee.values()].map(x=>({title:'Attendance · '+(x.status||'Recorded'), branch:x.branch, time:x.updatedAt||x.createdAt, target:'view-attendance', icon:'user-check'})),
