@@ -1025,7 +1025,8 @@ window.transactionDateFilterChanged=()=>{
                 // Advisory check only: repeated bank references may be legitimate split payments.
                 const normalizedRef = String(ref || '').trim().toLowerCase();
                 if (mode === 'Bank/UPI' && normalizedRef && !['na', 'n/a', '-', 'auto-bill'].includes(normalizedRef)) {
-                    const ledger = await readLedgerTransactions(auth.currentUser, currentUser);
+                    // Restrict the advisory lookup to the selected branch; preserve normalized reference matching.
+                    const ledger = await getDocs(query(collection(db, 'transactions'), where('branch', '==', branch)));
                     const repeated = ledger.docs.some(entry => {
                         const data = entry.data();
                         return entry.id !== docId && data.branch === branch
