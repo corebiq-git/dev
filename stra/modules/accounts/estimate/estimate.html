@@ -22,6 +22,7 @@
 
     <div class="form-card no-print">
         <h4 style="color: var(--primary); margin: 0 0 16px 0; border-bottom: 1px solid var(--border); padding-bottom: 8px;">Estimate Details</h4>
+        <label class="form-label" for="estId">Estimate ID</label><input id="estId" class="form-input" readonly placeholder="Auto assigned on save">
         
         <div class="input-group three-cols">
             <div>
@@ -104,7 +105,7 @@
                     <div style="color: #555;">Mobile: +91 <span id="prevMobile">----------</span></div>
                 </div>
                 <div style="text-align: right;">
-                    <h3>Estimate Details</h3>
+                    <h3>Estimate Details</h3><p>Estimate No: <span id="prevEstId">Not yet issued</span></p>
                     <div style="margin-bottom: 4px;"><strong>Date:</strong> <span id="prevDate">YYYY-MM-DD</span></div>
                     <div style="color: #555;"><strong>Branch:</strong> <span id="prevBranch">---</span></div>
                 </div>

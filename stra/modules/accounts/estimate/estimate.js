@@ -1,8 +1,9 @@
 import { db } from "../../../js/firebase-config.js";
-import { collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+import { reserveNextDocumentIds } from "../../../js/document-ids.js";
+import { collection, doc, runTransaction, getDocs } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 
         // FIXED DATE BUG
-        document.getElementById("estDate").value = new Date().toISOString().split('T')[0];
+        document.getElementById("estDate").value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0];
 
         // --- 0. SAFE DYNAMIC BRANCH LOADER (WITH RBAC) ---
         window.loadBranchesForEst = async function() {
@@ -65,6 +66,7 @@ import { collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/
         // --- 2. SAVE TO FIREBASE WORKFLOW ---
         window.saveEstimate = async function() {
             const btn = document.getElementById('saveEstBtn');
+            if (btn.disabled) return;
             const name = document.getElementById('estName').value;
             const mobile = document.getElementById('estMobile').value;
             const date = document.getElementById('estDate').value;
@@ -79,7 +81,12 @@ import { collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/
             btn.disabled = true;
 
             try {
-                await addDoc(collection(db, "estimates"), {
+                const [estimateId] = await reserveNextDocumentIds(db, "estimates", "EST", 1, window.currentUser?.role === "admin");
+                const estimateRef = doc(db, "estimates", estimateId);
+                await runTransaction(db, async transaction => {
+                    if ((await transaction.get(estimateRef)).exists()) throw new Error("Estimate ID already exists. Contact administrator.");
+                    transaction.set(estimateRef, {
+                    estimateId,
                     name: name,
                     mobile: mobile,
                     date: date,
@@ -89,7 +96,10 @@ import { collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/
                     advance: parseFloat(document.getElementById('estAdvance').value) || 0,
                     balance: parseFloat(document.getElementById('estBalance').value) || 0,
                     createdAt: new Date()
+                    });
                 });
+                document.getElementById("estId").value = estimateId;
+                document.getElementById("prevEstId").textContent = estimateId;
 
                 alert("Estimate Saved Successfully!");
                 btn.style.display = "none";
