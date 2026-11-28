@@ -312,7 +312,7 @@ import { db } from '../../../js/firebase-config.js';
             const query = document.getElementById('searchLedger').value.toLowerCase();
             const rows = document.querySelectorAll('#ledger-module .ledger-row');
             rows.forEach(row => {
-                const txt = row.getAttribute('data-search');
+                const txt = row.getAttribute('data-search') || '';
                 row.style.display = txt.includes(query) ? '' : 'none';
             });
         };
