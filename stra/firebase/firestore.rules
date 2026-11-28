@@ -227,6 +227,19 @@ service cloud.firestore {
         && isUserBranch(request.resource.data.branch);
     }
 
+    match /patient_link_audits/{transactionId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['patientId','reviewedBy','reviewedAt'])
+        && request.resource.data.reviewedBy == request.auth.uid
+        && request.resource.data.reviewedAt == request.time
+        && get(/databases/$(database)/documents/transactions/$(transactionId)).data.get('patientId','') in ['',null]
+        && getAfter(/databases/$(database)/documents/transactions/$(transactionId)).data.patientId == request.resource.data.patientId
+        && getAfter(/databases/$(database)/documents/transactions/$(transactionId)).data.patientLinkReviewedAt == request.time
+        && getAfter(/databases/$(database)/documents/transactions/$(transactionId)).data.patientLinkReviewedBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+
     match /transactions/{transactionId} {
       allow get: if isAdmin() || (resource == null && isBranchUser()) || isUserBranch(resource.data.branch);
       allow list: if isAdmin() || isUserBranch(resource.data.branch);
@@ -246,7 +259,16 @@ service cloud.firestore {
       allow update: if !('linkedPayrollId' in resource.data)
         && !('linkedPayrollId' in request.resource.data)
         && request.resource.data.get('linkedAptId', '') == resource.data.get('linkedAptId', '')
-        && (isAdmin() || (isUserBranch(resource.data.branch) && isUserBranch(request.resource.data.branch)));
+        && (isAdmin() || (isUserBranch(resource.data.branch) && isUserBranch(request.resource.data.branch)))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['patientLinkReviewedAt','patientLinkReviewedBy','patientId'])
+          || (isAdmin()
+            && resource.data.get('patientId','') in ['',null]
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['patientId','patientLinkReviewedAt','patientLinkReviewedBy'])
+            && request.resource.data.patientLinkReviewedAt == request.time
+            && request.resource.data.patientLinkReviewedBy == request.auth.uid
+            && !exists(/databases/$(database)/documents/patient_link_audits/$(transactionId))
+            && getAfter(/databases/$(database)/documents/patient_link_audits/$(transactionId)).data.patientId == request.resource.data.patientId
+            && get(/databases/$(database)/documents/patients/$(request.resource.data.patientId)).data.branch == resource.data.branch));
       allow delete: if isAdmin() && !('linkedPayrollId' in resource.data);
     }
 
