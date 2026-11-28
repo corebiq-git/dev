@@ -1,5 +1,5 @@
 /* --- Core Theme Variables --- */
-    :root {
+    #patient-module {
         --primary: #0B1F4B;
         --primary-light: #E8EEF7;
 
@@ -48,10 +48,10 @@
         #patient-module .validation-msg.error { color: var(--danger); display: block; }
 
         /* --- Badges --- */
-        .badge { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; display: inline-block; white-space: nowrap; margin-bottom: 4px; }
-        .badge-normal { background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; }
-        .badge-regular { background: #E8EEF7; color: #0B1F4B; border: 1px solid #CCD5E3; }
-        .badge-both { background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA; }
+        #patient-module .badge { padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; display: inline-block; white-space: nowrap; margin-bottom: 4px; }
+        #patient-module .badge-normal { background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; }
+        #patient-module .badge-regular { background: #E8EEF7; color: #0B1F4B; border: 1px solid #CCD5E3; }
+        #patient-module .badge-both { background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA; }
 
         /* --- Table Styling --- */
         #patient-module .table-container { background: var(--surface); border-radius: 20px; box-shadow: var(--shadow-sm); border: 1px solid var(--border); overflow: hidden; margin-bottom: 24px; }
