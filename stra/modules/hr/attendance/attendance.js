@@ -1,4 +1,4 @@
-import { db } from "../../../js/firebase-config.js";
+import { auth, db } from "../../../js/firebase-config.js";
         import { reserveNextDocumentIds } from "../../../js/document-ids.js";
         import { chunkValues, legacyDateValues, normalizeDateKey } from "../../../js/date-utils.js";
         import { collection, addDoc, getDocs, updateDoc, deleteDoc, doc, query, where, orderBy, setDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
@@ -477,7 +477,12 @@ import { db } from "../../../js/firebase-config.js";
             btn.disabled = false;
         }
 
+        let loadLeaveRequestsVersion = 0;
         window.loadLeaveRequests = async function() {
+            const requestUid = auth.currentUser?.uid;
+            const requestVersion = ++loadLeaveRequestsVersion;
+            const isCurrent = () => !!requestUid && auth.currentUser?.uid === requestUid && requestVersion === loadLeaveRequestsVersion;
+            if (!requestUid) return;
             const tableBody = document.getElementById('leaveReqBody');
             try {
                 let q;
@@ -488,6 +493,7 @@ import { db } from "../../../js/firebase-config.js";
                 }
                 
                 const snap = await getDocs(q);
+                if (!isCurrent()) return;
                 tableBody.innerHTML = '';
                 
                 if(snap.empty) {
@@ -525,6 +531,7 @@ import { db } from "../../../js/firebase-config.js";
                     tableBody.appendChild(tr);
                 });
             } catch(e) {
+                if (!isCurrent()) return;
                 console.error("Error loading leave requests:", e);
                 tableBody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 20px; color: var(--danger);">Error loading leave requests.</td></tr>';
             }
@@ -564,6 +571,7 @@ import { db } from "../../../js/firebase-config.js";
                     window.generateMonthlyReport()
                 ]);
             } catch(e) {
+                if (!isCurrent()) return;
                 console.error("Error approving leave:", e);
                 alert("Failed to approve leave.");
             }
@@ -575,6 +583,7 @@ import { db } from "../../../js/firebase-config.js";
                 await updateDoc(doc(db, "leave_requests", reqId), { status: 'Rejected' });
                 window.loadLeaveRequests();
             } catch(e) {
+                if (!isCurrent()) return;
                 alert("Failed to reject leave.");
             }
         }
