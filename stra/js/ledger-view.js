@@ -94,13 +94,26 @@ export function initializeLedgerView(kind) {
         elements.totalIn.textContent = currency(totalIn);
         elements.totalOut.textContent = currency(totalOut);
         elements.balance.textContent = currency(totalIn - totalOut);
-        elements.count.textContent = `${visible.length} record${visible.length === 1 ? '' : 's'}`;
+        // Flag potential duplicates across the loaded branch-scoped ledger, including other dates.
+        const referenceGroups = new Map();
+        for (const { id, data } of records) {
+            const ref = String(data.ref || '').trim().toLowerCase();
+            if (!ref || ['auto-bill', 'cash', 'na', 'n/a', '-'].includes(ref)) continue;
+            const key = JSON.stringify([String(data.branch || '').trim().toLowerCase(), String(data.type || '').trim().toLowerCase(), String(data.mode || '').trim().toLowerCase(), ref]);
+            const group = referenceGroups.get(key) || [];
+            group.push(id);
+            referenceGroups.set(key, group);
+        }
+        const suspected = new Set([...referenceGroups.values()].filter(group => group.length > 1).flat());
+        const flagged = visible.filter(item => suspected.has(item.id)).length;
+        elements.count.textContent = `${visible.length} record${visible.length === 1 ? '' : 's'}${flagged ? ' · ' + flagged + ' repeated-reference records — review required' : ''}`;
+        elements.count.title = flagged ? 'Repeated references are potential duplicates, not confirmed duplicates. Totals include all records.' : '';
 
         if (!visible.length) {
             elements.body.innerHTML = `<tr><td colspan="7" class="empty">${records.length ? 'No transactions match these filters.' : `No ${kind} transactions found.`}</td></tr>`;
             return;
         }
-        elements.body.innerHTML = visible.map(({ data }) => {
+        elements.body.innerHTML = visible.map(({ id, data }) => {
             const amounts = getLedgerAmounts(data);
             return `<tr>
             <td><strong>${escapeHtml(data.date || '—')}</strong><br><span style="color:#64748b;font-size:10px">${escapeHtml(data.txnId || '—')}</span></td>
@@ -109,7 +122,7 @@ export function initializeLedgerView(kind) {
             <td><span class="tag">${escapeHtml(data.type || 'Transaction')}</span><br><span style="color:#64748b;font-size:11px">${escapeHtml(data.mode || '—')}</span></td>
             <td style="text-align:right" class="amount-in">${amounts.cashIn > 0 ? currency(amounts.cashIn) : '—'}</td>
             <td style="text-align:right" class="amount-out">${amounts.cashOut > 0 ? currency(amounts.cashOut) : '—'}</td>
-            <td>${escapeHtml([data.ref, data.notes].filter(Boolean).join(' · ') || '—')}</td>
+            <td>${escapeHtml([data.ref, data.notes, suspected.has(id) ? 'Repeated reference — review' : ''].filter(Boolean).join(' · ') || '—')}</td>
         </tr>`;
         }).join('');
     }
