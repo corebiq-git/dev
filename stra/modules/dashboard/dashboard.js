@@ -1110,16 +1110,16 @@ window.fetchDashboardData = async function() {
             const fee=paise(item.fee??item.totalFee);if(fee===null){invalid++;continue;}revenue+=fee;
             const records=linked.get(item.id)||[],sales=records.filter(d=>d.type==='Sales'),receipts=records.filter(d=>d.type==='Receipt');
             const advance=paise(item.advance??0),amounts=receipts.map(d=>paise(d.cashIn));
-            if(records.some(d=>d.branch!==item.branch)||sales.length>1||receipts.length>1||amounts.some(n=>n===null)||advance===null||(!receipts.length&&advance>0)||sales.some(d=>paise(d.cashOut)!==fee)){issues++;continue;}
+            if(records.some(d=>d.branch!==item.branch)||sales.length>1||(fee>0&&sales.length!==1)||receipts.length>1||amounts.some(n=>n===null)||advance===null||(!receipts.length&&advance>0)||sales.some(d=>paise(d.cashOut)!==fee)){issues++;continue;}
             const paid=amounts.reduce((a,b)=>a+b,0);
             if(paid>fee||paid!==advance){issues++;continue;}
             received+=paid;due+=fee-paid;
         }
         const formatDashboardMoney=amount=>window.formatCorebiqCurrency?window.formatCorebiqCurrency(amount/100):'₹'+(amount/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
-        document.getElementById('dashboardFeeRevenue').textContent=invalid?'—':formatDashboardMoney(revenue);
+        document.getElementById('dashboardFeeRevenue').textContent=invalid||issues||!receiptsAvailable?'—':formatDashboardMoney(revenue);
         for(const [id,value] of [['dashboardFeeReceived',received],['dashboardFeeDue',due]])document.getElementById(id).textContent=invalid||issues||!receiptsAvailable?'—':formatDashboardMoney(value);
         const warning=document.getElementById('dashboardFeeWarning');
-        if(warning){warning.hidden=false;warning.textContent=!receiptsAvailable?'Linked receipts unavailable. Check permissions and indexes.':invalid||issues?(invalid+issues)+' appointment(s) require fee or receipt reconciliation. Received and due withheld.':'Received and due reflect linked receipts for appointments on this date, including receipts recorded on other dates.';}
+        if(warning){warning.hidden=false;warning.textContent=!receiptsAvailable?'Linked receipts unavailable. Check permissions and indexes.':invalid||issues?(invalid+issues)+' appointment(s) require fee or receipt reconciliation. Revenue, received and due withheld.':'Received and due reflect linked receipts for appointments on this date, including receipts recorded on other dates.';}
         const activity = [
             ...appointments.map(x=>({title:'Appointment · '+(x.status||'Pending'), branch:x.branch, time:x.updatedAt||x.createdAt, target:'view-appointments', icon:'calendar-check'})),
             ...[...attendanceByEmployee.values()].map(x=>({title:'Attendance · '+(x.status||'Recorded'), branch:x.branch, time:x.updatedAt||x.createdAt, target:'view-attendance', icon:'user-check'})),
