@@ -874,7 +874,11 @@ window.saveAppointment=async()=>{
       ...pdata
     },{merge:true});
     clientSearchCache.clear();
-    await window.syncTransactions(appointmentId,payload);
+    const {ensureLedgerMaster,lookupPatientLedgerMaster}=await import('../../../js/ledger-master-service.js');
+    const masterId=window.currentUser?.role==='admin'
+      ?await ensureLedgerMaster('patients',savedPatientId,pdata.name)
+      :await lookupPatientLedgerMaster(savedPatientId);
+    await window.syncTransactions(appointmentId,{...payload,patientId:savedPatientId,masterId});
     const masterLinks = await Promise.all([tryLedgerMaster('patients',savedPatientId,pdata.name),tryLedgerMaster('appointments',appointmentId,pdata.name)]);
     if(window.currentUser?.role==='admin' && masterLinks.some(link=>!link)) alert('Appointment saved; Ledger Master linking pending.');
     alert(id?'Appointment updated successfully!':'New appointment saved successfully!');
@@ -941,7 +945,7 @@ async function syncAppointmentTransactions(aptId,payload){
       }
     }
     else if(fee>0){
-      await createLinkedTransactionOnce(aptId,'autoSaleTransactionId',salePayload);
+      await createLinkedTransactionOnce(aptId,'autoSaleTransactionId',{...salePayload,...(payload.patientId&&payload.masterId?{patientId:payload.patientId,masterId:payload.masterId}:{})});
     }
   }
   const advance=Number(payload.advance)||0;
@@ -954,7 +958,7 @@ async function syncAppointmentTransactions(aptId,payload){
       }
     }
     else if(advance>0){
-      await createLinkedTransactionOnce(aptId,'autoReceiptTransactionId',receiptPayload);
+      await createLinkedTransactionOnce(aptId,'autoReceiptTransactionId',{...receiptPayload,...(payload.patientId&&payload.masterId?{patientId:payload.patientId,masterId:payload.masterId}:{})});
     }
   }
 };
