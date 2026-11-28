@@ -24,12 +24,12 @@ import { db } from '../../../js/firebase-config.js';
                     const name = String(category.data().name || '').trim();
                     if(name) {
                         existingNames.add(name.toLowerCase());
-                        catList.push(name);
+                        if (!catList.some(item => item.toLowerCase() === name.toLowerCase())) catList.push(name);
                     }
                 });
                 for(const category of defaults) {
                     if(!existingNames.has(category.toLowerCase())) {
-                        await addDoc(collection(db, "ledger_categories"), { name: category });
+                        // Built-in categories are display defaults, not writes on page load.
                         existingNames.add(category.toLowerCase());
                         catList.push(category);
                     }
@@ -84,16 +84,20 @@ import { db } from '../../../js/firebase-config.js';
                     const mode = String(transaction.mode || '').trim().toLowerCase();
                     const isBank = mode !== '' && mode !== 'cash' && mode !== 'credit';
                     const movement = (Number(transaction.cashIn) || 0) - (Number(transaction.cashOut) || 0);
-                    if(mode === 'cash') cashBalance += movement;
-                    else if(isBank) bankBalance += movement;
+                    // Sales are receivables, not cash or bank outflows.
+                    if (String(transaction.type || '').trim().toLowerCase() !== 'sales') {
+                        if(mode === 'cash') cashBalance += movement;
+                        else if(isBank) bankBalance += movement;
+                    }
 
                     const type = String(transaction.type || '').trim().toLowerCase();
                     const mobile = String(transaction.mobile || '').replace(/\D/g, '');
                     if(!mobile || !['sales', 'receipt'].includes(type)) return;
-                    const totals = totalsByMobile.get(mobile) || { sales: 0, receipts: 0 };
+                    const key = JSON.stringify([String(transaction.branch || '').trim(), mobile]);
+                    const totals = totalsByMobile.get(key) || { sales: 0, receipts: 0 };
                     if(type === 'sales') totals.sales += Number(transaction.cashOut) || 0;
                     else totals.receipts += Number(transaction.cashIn) || 0;
-                    totalsByMobile.set(mobile, totals);
+                    totalsByMobile.set(key, totals);
                 });
 
                 tbody.innerHTML = accountRows.map(account => renderAccountRow({
