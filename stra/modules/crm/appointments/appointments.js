@@ -878,6 +878,21 @@ window.syncTransactions=(aptId,payload)=>{
   pending.then(release,release);
   return pending;
 };
+// Atomically claim the automatic transaction slot on the appointment.
+async function createLinkedTransactionOnce(aptId, slot, payload) {
+  const [candidate]=await reserveNextDocumentIds(db,'transactions','TRA',1,window.currentUser?.role==='admin');
+  const appointmentRef=doc(db,'appointments',aptId);
+  return runTransaction(db,async tx=>{
+    const appointment=await tx.get(appointmentRef);
+    if(!appointment.exists())throw new Error('Appointment no longer exists.');
+    const data=appointment.data();
+    if(data.branch!==payload.branch)throw new Error('Appointment branch changed; reload before billing.');
+    if(data[slot])throw new Error('Another session already created this linked transaction. Reload and retry.');
+    tx.set(doc(db,'transactions',candidate),{...payload,id:candidate,txnId:candidate,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+    tx.update(appointmentRef,{[slot]:candidate});
+    return candidate;
+  });
+}
 async function syncAppointmentTransactions(aptId,payload){
   let linkedQuery=query(collection(db,'transactions'),where('linkedAptId','==',aptId));
   if(window.currentUser&&window.currentUser.role!=='admin'){
@@ -904,8 +919,7 @@ async function syncAppointmentTransactions(aptId,payload){
       }
     }
     else if(fee>0){
-      const [transactionId]=await reserveNextDocumentIds(db,'transactions','TRA',1,window.currentUser?.role==='admin');
-      await setDoc(doc(db,'transactions',transactionId),{...salePayload,id:transactionId,txnId:transactionId,createdAt:new Date(),updatedAt:new Date()});
+      await createLinkedTransactionOnce(aptId,'autoSaleTransactionId',salePayload);
     }
   }
   const advance=Number(payload.advance)||0;
@@ -918,8 +932,7 @@ async function syncAppointmentTransactions(aptId,payload){
       }
     }
     else if(advance>0){
-      const [transactionId]=await reserveNextDocumentIds(db,'transactions','TRA',1,window.currentUser?.role==='admin');
-      await setDoc(doc(db,'transactions',transactionId),{...receiptPayload,id:transactionId,txnId:transactionId,createdAt:new Date(),updatedAt:new Date()});
+      await createLinkedTransactionOnce(aptId,'autoReceiptTransactionId',receiptPayload);
     }
   }
 };
