@@ -1,7 +1,7 @@
 import { readLedgerTransactions } from "../../../js/ledger-view.js";
 import { auth, db } from "../../../js/firebase-config.js";
         import { reserveNextDocumentIds } from "../../../js/document-ids.js";
-        import { collection, query, where, getDocs, updateDoc, deleteDoc, doc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+        import { collection, query, where, getDocs, updateDoc, deleteDoc, doc, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
 
         window.txnDataCache = {};
         window.allBranchesStringTxn = "";
@@ -1036,7 +1036,12 @@ window.transactionDateFilterChanged=()=>{
                     payload.id = transactionId;
                     payload.txnId = transactionId;
                     payload.createdAt = now;
-                    await setDoc(doc(db, 'transactions', transactionId), payload);
+                    const transactionRef = doc(db, 'transactions', transactionId);
+                    await runTransaction(db, async atomicWrite => {
+                        const existing = await atomicWrite.get(transactionRef);
+                        if (existing.exists()) throw new Error('Transaction ID already exists. No record was overwritten.');
+                        atomicWrite.set(transactionRef, payload);
+                    });
                     alert("Transaction saved!");
                 }
                 window.closeTxnForm();
