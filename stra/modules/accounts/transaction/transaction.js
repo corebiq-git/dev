@@ -1110,3 +1110,20 @@ window.transactionDateFilterChanged=()=>{
                 saveBtn.disabled = false;
             }
         }
+
+// Explicit, administrator-only read-only reconciliation preview.
+window.previewHistoricalPatientLinks = async function(){
+ if(window.currentUser?.role !== 'admin') return alert('Administrator access required.');
+ if(!window.confirm('Scan historical patients and transactions? This uses Firestore reads but makes no changes.')) return;
+ const button=document.getElementById('patientReconciliationPreview');
+ if(!button||button.disabled)return;
+ button.disabled=true;
+ try{
+  const {previewPatientReconciliation}=await import('../../../js/patient-reconciliation.js');
+  const result=await previewPatientReconciliation();
+  const lines=['Read-only reconciliation preview', 'Eligible: '+result.eligible.length,'Ambiguous: '+result.ambiguous.length,'Unmatched: '+result.unmatched.length,'Invalid links: '+result.invalidLinks.length,'Verified: '+result.verified,'Excluded: '+result.excluded,'No records changed.'];
+  const output=document.getElementById('patientReconciliationResult');
+  if(output){output.textContent=lines.join('\n');output.hidden=false;}
+ }catch(error){alert(error.message||'Reconciliation preview failed.');}
+ finally{button.disabled=false;}
+};
