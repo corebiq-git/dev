@@ -1000,3 +1000,22 @@ h1,h2,h3,h4,.font-heading{letter-spacing:-.025em;font-weight:600}
 .side-btn-left{gap:9px}
 @keyframes nav-icon-select{from{transform:scale(.88);background:#f5f5f5}to{transform:scale(1);background:#eaeaea}}
 @media(prefers-reduced-motion:reduce){.bnav-btn,.side-btn,.bnav-btn svg,.side-btn-left svg{animation:none!important;transition:none!important}}
+
+/* Final navigation and typography polish */
+:root{--font-heading:var(--font-body)}
+body,button,input,select,textarea{font-family:var(--font-body)}
+h1,h2,h3,h4,.font-heading,.brand-title,.erp-dashboard .kpi-value{font-family:var(--font-body);letter-spacing:-.02em}
+.brand-title{font-weight:700}
+.side-btn{min-height:48px;padding:7px 10px;font-size:15px;line-height:1.4}
+.sidebar-nav{gap:3px;padding:10px 12px}
+.side-btn-left{gap:12px}
+.side-btn-left svg{width:22px;height:22px;padding:5px;flex-shrink:0}
+.bnav-btn{font-size:11px;line-height:1.2;font-weight:500;gap:3px}
+.bnav-btn svg{width:23px;height:23px;padding:5px}
+.bnav-btn.active,.side-btn.active{font-weight:600}
+.dash-welcome h1{font-size:clamp(20px,4.8vw,29px);line-height:1.35;font-weight:600}
+.dash-welcome{gap:12px;padding:20px 18px}
+.erp-dashboard .kpi-label{font-weight:600}
+.erp-dashboard .kpi-value{font-weight:600;font-variant-numeric:tabular-nums}
+.erp-dashboard .kpi-sub{line-height:1.45}
+@media(max-width:359px){.bnav-btn{font-size:10px}.side-btn{font-size:14px}}
