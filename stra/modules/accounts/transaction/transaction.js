@@ -1029,6 +1029,15 @@ window.transactionDateFilterChanged=()=>{
             };
 
             try {
+                if (!docId && ['Sales', 'Receipt'].includes(type) && /^\d{10}$/.test(mobile)) {
+                    const matches = await getDocs(query(collection(db, 'patients'), where('branch', '==', branch), where('mobile', '==', mobile)));
+                    if (matches.size > 1) throw new Error('Multiple patients share this mobile number. Resolve the patient identity before saving.');
+                    if (matches.size === 1) {
+                        const patient = matches.docs[0];
+                        if (String(patient.data().name || '').trim().toLowerCase() !== name.trim().toLowerCase()) throw new Error('Patient name does not match the registered mobile number.');
+                        payload.patientId = patient.id;
+                    }
+                }
                 // Advisory check only: repeated bank references may be legitimate split payments.
                 const normalizedRef = String(ref || '').trim().toLowerCase();
                 if (mode === 'Bank/UPI' && normalizedRef && !['na', 'n/a', '-', 'auto-bill'].includes(normalizedRef)) {
