@@ -256,6 +256,7 @@ import { db } from "../../../js/firebase-config.js";
         window.printPatientStatement = async function(mobile, name) {
             if(!mobile || mobile === "undefined") return alert("Cannot generate statement. Invalid mobile number.");
             try {
+                const scope = patientBranchFilters(window.currentUser, where);
                 const q = query(collection(db, "transactions"), ...scope, where("mobile", "==", mobile));
                 const snap = await getDocs(q);
                 let txns = [];
