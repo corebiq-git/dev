@@ -197,18 +197,18 @@ import { db } from '../../../js/firebase-config.js';
                     window.ledgerDataCache[data.id] = data;
                     
                     const badgeClass = data.opType === 'Dr' ? 'badge-dr' : 'badge-cr';
-                    const balHtml = data.opAmt > 0 ? `<span class="badge ${badgeClass}">${data.opType} ${data.opAmt.toFixed(2)}</span>` : '<span style="color: var(--text-muted); font-size: 12px;">Nil</span>';
+                    const balHtml = data.opAmt > 0 ? `<span class="badge ${badgeClass}">${data.opType} ${Number(data.opAmt).toFixed(2)}</span>` : '<span style="color: var(--text-muted); font-size: 12px;">Nil</span>';
 
                     const tr = document.createElement('tr');
                     tr.className = "ledger-row";
                     tr.setAttribute("data-search", `${data.ledgerNo} ${data.name} ${data.category} ${data.otherInfo}`.toLowerCase());
 
                     tr.innerHTML = `
-                        <td><strong>${data.ledgerNo}</strong></td>
-                        <td><strong style="color: var(--primary);">${data.name}</strong></td>
-                        <td><span class="badge badge-cat">${data.category}</span></td>
+                        <td><strong>${escapeHtml(data.ledgerNo)}</strong></td>
+                        <td><strong style="color: var(--primary);">${escapeHtml(data.name)}</strong></td>
+                        <td><span class="badge badge-cat">${escapeHtml(data.category)}</span></td>
                         <td>${balHtml}</td>
-                        <td><span style="font-size: 12px; color: var(--secondary); display: block; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${data.otherInfo || ''}">${data.otherInfo || '--'}</span></td>
+                        <td><span style="font-size: 12px; color: var(--secondary); display: block; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${escapeHtml(data.otherInfo || '')}">${escapeHtml(data.otherInfo || '--')}</span></td>
                         <td style="text-align: right;">
                             <div style="display:flex; gap: 10px; align-items:center; justify-content: flex-end;">
                                 <span class="material-symbols-rounded" style="color: var(--secondary); cursor: pointer; font-size: 18px;" onclick="window.editLedger('${data.id}')" title="Edit">edit</span>
@@ -235,11 +235,12 @@ import { db } from '../../../js/firebase-config.js';
             const btn = document.getElementById('saveLedgerBtn');
 
             if(!name || !category) return alert("Please fill the required fields.");
+            if(!Number.isFinite(opAmt) || opAmt < 0) return alert('Enter a valid non-negative opening balance.');
 
             btn.disabled = true; btn.innerText = "Saving...";
 
             const payload = {
-                ledgerNo: ledgerNo,
+                ledgerNo: docId ? window.ledgerDataCache[docId]?.ledgerNo : ledgerNo,
                 name: name,
                 category: category,
                 opType: opType,
@@ -250,6 +251,7 @@ import { db } from '../../../js/firebase-config.js';
 
             try {
                 if(docId) {
+                    if(!payload.ledgerNo) throw new Error('Existing ledger number unavailable. Reload the ledger.');
                     await updateDoc(doc(db, "ledgers", docId), payload);
                     alert("Ledger updated!");
                 } else {
