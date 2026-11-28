@@ -1047,10 +1047,10 @@ window.transactionDateFilterChanged=()=>{
                         const patient = matches.docs[0];
                         if (String(patient.data().name || '').trim().toLowerCase() !== name.trim().toLowerCase()) throw new Error('Patient name does not match the registered mobile number.');
                         payload.patientId = patient.id;
-                        if (window.currentUser?.role === 'admin') {
-                            const { ensureLedgerMaster } = await import('../../../js/ledger-master-service.js');
-                            payload.masterId = await ensureLedgerMaster('patients', patient.id, patient.data().name);
-                        }
+                        const { ensureLedgerMaster, lookupPatientLedgerMaster } = await import('../../../js/ledger-master-service.js');
+                        payload.masterId = window.currentUser?.role === 'admin'
+                            ? await ensureLedgerMaster('patients', patient.id, patient.data().name)
+                            : await lookupPatientLedgerMaster(patient.id);
                     }
                 }
                 // Advisory check only: repeated bank references may be legitimate split payments.
