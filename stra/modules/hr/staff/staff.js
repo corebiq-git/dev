@@ -1,11 +1,16 @@
-import { db } from "../../../js/firebase-config.js";
+import { auth, db } from "../../../js/firebase-config.js";
         import { reserveNextDocumentIds } from "../../../js/document-ids.js";
         import { collection, getDocs, updateDoc, deleteDoc, doc, query, where, setDoc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
         
         window.staffDataCache = {};
 
         // --- 1. SAFE BRANCH LOADER (WITH RBAC) ---
+        let loadBranchesForStaffVersion = 0;
         window.loadBranchesForStaff = async function() {
+            const requestUid = auth.currentUser?.uid;
+            const requestVersion = ++loadBranchesForStaffVersion;
+            const isCurrent = () => !!requestUid && auth.currentUser?.uid === requestUid && requestVersion === loadBranchesForStaffVersion;
+            if (!requestUid) return;
             const select = document.getElementById('staffBranch');
             
             // SECURITY: If standard user, lock the dropdown to their branch only
@@ -19,6 +24,7 @@ import { db } from "../../../js/firebase-config.js";
 
             try {
                 const snap = await getDocs(collection(db, "branches"));
+                if (!isCurrent()) return;
                 let branchList = [];
                 
                 snap.forEach(doc => {
@@ -36,6 +42,7 @@ import { db } from "../../../js/firebase-config.js";
                     select.appendChild(option);
                 });
             } catch(e) {
+                if (!isCurrent()) return;
                 console.error("Error loading branches", e);
                 select.innerHTML = '<option value="">Select Branch</option><option value="Mahe">Mahe</option><option value="Chokli">Chokli</option><option value="Panoor">Panoor</option><option value="Koothuparamba">Koothuparamba</option><option value="Nadapuram">Nadapuram</option><option value="Home Care">Home Care</option>';
             }
@@ -44,7 +51,12 @@ import { db } from "../../../js/firebase-config.js";
         window.loadBranchesForStaff();
 
         // --- 2. LOAD STAFF (WITH RBAC) ---
+        let loadStaffVersion = 0;
         window.loadStaff = async function() {
+            const requestUid = auth.currentUser?.uid;
+            const requestVersion = ++loadStaffVersion;
+            const isCurrent = () => !!requestUid && auth.currentUser?.uid === requestUid && requestVersion === loadStaffVersion;
+            if (!requestUid) return;
             const tableBody = document.getElementById('staffTableBody');
             tableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 20px;">Loading staff...</td></tr>';
 
@@ -58,6 +70,7 @@ import { db } from "../../../js/firebase-config.js";
                 }
 
                 const querySnapshot = await getDocs(q);
+                if (!isCurrent()) return;
                 
                 tableBody.innerHTML = ''; 
                 window.staffDataCache = {};
@@ -98,6 +111,7 @@ import { db } from "../../../js/firebase-config.js";
                     tableBody.appendChild(tr);
                 });
             } catch (error) {
+                if (!isCurrent()) return;
                 console.error("Firebase Read Error:", error);
                 tableBody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 20px; color: var(--danger);">Error loading data. Check Firestore rules.</td></tr>';
             }
@@ -140,6 +154,7 @@ import { db } from "../../../js/firebase-config.js";
                     await deleteDoc(doc(db, "staff", docId));
                     window.loadStaff();
                 } catch(e) {
+                if (!isCurrent()) return;
                     alert("Error deleting record.");
                 }
             }
