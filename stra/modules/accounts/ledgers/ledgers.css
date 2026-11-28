@@ -1,4 +1,4 @@
-:root {
+#ledger-module {
         --primary: #0B1F4B;
         --primary-light: #E8EEF7;
         --bg: #F8FAFC;
@@ -44,8 +44,21 @@
         #ledger-module .saas-table { width: 100%; min-width: 900px; border-collapse: collapse; text-align: left; }
         #ledger-module .saas-table th { padding: 16px 20px; font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; background: #FAFAFA; border-bottom: 1px solid var(--border); white-space: nowrap; }
         #ledger-module .saas-table td { padding: 16px 20px; font-size: 14px; font-weight: 500; border-bottom: 1px solid var(--border); vertical-align: middle; white-space: nowrap; }
-        
-        .badge { padding: 6px 12px; border-radius: 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; display: inline-block; }
-        .badge-dr { background: rgba(239, 68, 68, 0.1); color: var(--danger); }
-        .badge-cr { background: rgba(16, 185, 129, 0.1); color: var(--success); }
-        .badge-cat { background: var(--bg); border: 1px solid var(--border); color: var(--text-main); }
+
+        #ledger-module .badge { padding: 6px 12px; border-radius: 8px; font-size: 11px; font-weight: 700; text-transform: uppercase; display: inline-block; }
+
+        #ledger-module .badge-dr { background: rgba(239, 68, 68, 0.1); color: var(--danger); }
+
+        #ledger-module .badge-cr { background: rgba(16, 185, 129, 0.1); color: var(--success); }
+
+        #ledger-module .badge-cat { background: var(--bg); border: 1px solid var(--border); color: var(--text-main); }
+
+@media screen and (max-width: 1023px) {
+  #ledger-module .input-group.three-cols > div { grid-column: auto !important; min-width: 0; }
+  #ledger-module .grid-layout > .card { min-width: 0; }
+}
+@media screen and (max-width: 768px) {
+  #ledger-module .card { padding: 14px; }
+  #ledger-module .table-container > div:first-child { flex-wrap: wrap; gap: 8px; }
+  #ledger-module .form-input { min-width: 0; box-sizing: border-box; }
+}
