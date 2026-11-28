@@ -16,6 +16,11 @@ import { auth, db } from "../../../js/firebase-config.js";
                 return;
             }
 
+            let receiptReadyTimeout;
+            const cleanupReceiptReady = () => {
+                clearTimeout(receiptReadyTimeout);
+                window.removeEventListener('message', handleReceiptReady);
+            };
             const handleReceiptReady = event => {
                 if (
                     event.origin !== window.location.origin ||
@@ -23,7 +28,7 @@ import { auth, db } from "../../../js/firebase-config.js";
                     event.data?.type !== 'corebiq:receipt:ready'
                 ) return;
 
-                window.removeEventListener('message', handleReceiptReady);
+                cleanupReceiptReady();
                 receiptWindow.postMessage({
                     type: 'corebiq:receipt:data',
                     payload: {
@@ -40,6 +45,7 @@ import { auth, db } from "../../../js/firebase-config.js";
             };
 
             window.addEventListener('message', handleReceiptReady);
+            receiptReadyTimeout = setTimeout(cleanupReceiptReady, 30000);
         };
 
         document.getElementById('txnTableBody')?.addEventListener('click', event => {
@@ -748,7 +754,7 @@ window.transactionDateFilterChanged=()=>{
         });
 
         window.addEventListener('keydown', event => {
-            if (event.key === 'Escape') {
+            if (event.key === 'Escape' && document.getElementById('transaction-module')?.closest('.view-section')?.classList.contains('active')) {
                 window.closePatientTxnReport();
                 window.closeTxnForm();
             }
