@@ -3,6 +3,18 @@ import { auth, db } from './firebase-config.js';
 import { collection, getDocs, query, where } from 'https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js';
 
+const pendingLedgerReads = new Map();
+export function readLedgerTransactions(user, profile) {
+    if (!user || auth.currentUser?.uid !== user.uid || !profile || (profile.role !== 'admin' && !profile.branch)) throw new Error('Ledger access unavailable.');
+    const key = JSON.stringify([user.uid, profile.role, profile.branch || '']);
+    if (pendingLedgerReads.has(key)) return pendingLedgerReads.get(key);
+    const base = collection(db, 'transactions');
+    const request = getDocs(profile.role === 'admin' ? base : query(base, where('branch', '==', profile.branch)));
+    pendingLedgerReads.set(key, request);
+    const release = () => { if (pendingLedgerReads.get(key) === request) pendingLedgerReads.delete(key); };
+    request.then(release, release);
+    return request;
+}
 const currency = value => `₹${(Number(value) || 0).toLocaleString('en-IN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
@@ -136,15 +148,7 @@ export function initializeLedgerView(kind) {
         try {
             const currentUser = window.currentUser;
             if (!currentUser) throw new Error('User profile is not ready. Reopen this ledger in a moment.');
-            let transactionQuery = collection(db, 'transactions');
-            if (currentUser.role !== 'admin') {
-                if (!currentUser.branch) throw new Error('Your account does not have an assigned branch.');
-                transactionQuery = query(
-                    collection(db, 'transactions'),
-                    where('branch', '==', currentUser.branch)
-                );
-            }
-            const snapshot = await getDocs(transactionQuery);
+            const snapshot = await readLedgerTransactions(user, currentUser);
             if (version !== loadVersion || auth.currentUser?.uid !== user.uid) return;
             records = snapshot.docs
                 .map(document => ({ id: document.id, data: document.data() }))
