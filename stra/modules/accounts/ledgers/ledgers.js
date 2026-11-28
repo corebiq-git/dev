@@ -1,5 +1,5 @@
 import { db } from '../../../js/firebase-config.js'; 
-        import { collection, addDoc, query, where, getDocs, updateDoc, deleteDoc, doc } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
+        import { collection, addDoc, query, where, getDocs, updateDoc, deleteDoc, doc, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
         import { getNextDocumentIdPreview, reserveNextDocumentIds } from '../../../js/document-ids.js';
 
                 window.ledgerDataCache = {};
@@ -158,11 +158,20 @@ import { db } from '../../../js/firebase-config.js';
             btn.disabled = true; btn.innerText = "Adding...";
 
             try {
-                await addDoc(collection(db, "ledger_categories"), { name: name });
+                const normalizedName = name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+                if (normalizedName.length > 100) throw new Error('Category name is too long.');
+                const existing = await getDocs(collection(db, 'ledger_categories'));
+                if (existing.docs.some(item => String(item.data().name || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase() === normalizedName)) throw new Error('This ledger category already exists.');
+                const categoryRef = doc(db, 'ledger_categories', 'category-' + encodeURIComponent(normalizedName));
+                await runTransaction(db, async transaction => {
+                    const snapshot = await transaction.get(categoryRef);
+                    if (snapshot.exists()) throw new Error('This ledger category already exists.');
+                    transaction.set(categoryRef, { name, normalizedName });
+                });
                 input.value = '';
                 await window.loadCategories();
                 alert(`Category '${name}' added successfully!`);
-            } catch(e) { alert("Failed to add category."); }
+            } catch(e) { console.error(e); alert(e.message || "Failed to add category."); }
             
             btn.disabled = false; 
             btn.innerHTML = `<span class="material-symbols-rounded" style="font-size: 18px;">add</span> Add Category`;
