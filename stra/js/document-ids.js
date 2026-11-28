@@ -13,6 +13,7 @@ export const DOCUMENT_ID_CONFIG = Object.freeze([
     { collection: 'daily_attendance', prefix: 'ATT' },
     { collection: 'estimates', prefix: 'EST' },
     { collection: 'leave_requests', prefix: 'LEV' },
+    { collection: 'ledger_categories', prefix: 'LDC', sourceField: 'categoryId' },
     { collection: 'ledgers', prefix: 'LDR', sourceField: 'ledgerNo' },
     { collection: 'patients', prefix: 'PAT' },
     { collection: 'staff', prefix: 'STF' },

@@ -19,11 +19,13 @@ import { auth, db } from '../../../js/firebase-config.js';
                 const snap = await getDocs(collection(db, "ledger_categories"));
 
                 const defaults = ['Indirect Expense', 'Direct Expense', 'Purchase', 'Sales', 'Fixed Assets', 'Sundry Creditors', 'Sundry Debtors', 'Cash-in-Hand', 'Bank Accounts'];
+                const categoryIds = new Map();
                 const existingNames = new Set();
                 const catList = [];
                 snap.forEach(category => {
                     const name = String(category.data().name || '').trim();
                     if(name) {
+                        if (category.data().categoryId) categoryIds.set(name.toLowerCase(), category.data().categoryId);
                         existingNames.add(name.toLowerCase());
                         if (!catList.some(item => item.toLowerCase() === name.toLowerCase())) catList.push(name);
                     }
@@ -41,7 +43,7 @@ import { auth, db } from '../../../js/firebase-config.js';
                 select.innerHTML = '<option value="">Select a Category</option>';
                 catList.forEach(c => {
                     const opt = document.createElement('option');
-                    opt.value = c; opt.text = c; select.appendChild(opt);
+                    opt.value = c; opt.text = categoryIds.has(c.toLowerCase()) ? `${c} · ${categoryIds.get(c.toLowerCase())}` : c; select.appendChild(opt);
                 });
             } catch(e) { console.error("Error loading categories", e); }
         };
@@ -162,14 +164,15 @@ import { auth, db } from '../../../js/firebase-config.js';
                 const existing = await getDocs(collection(db, 'ledger_categories'));
                 if (existing.docs.some(item => String(item.data().name || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase() === normalizedName)) throw new Error('This ledger category already exists.');
                 const categoryRef = doc(db, 'ledger_categories', 'category-' + encodeURIComponent(normalizedName));
+                const [categoryId] = await reserveNextDocumentIds(db, 'ledger_categories', 'LDC', 1, window.currentUser?.role === 'admin');
                 await runTransaction(db, async transaction => {
                     const snapshot = await transaction.get(categoryRef);
                     if (snapshot.exists()) throw new Error('This ledger category already exists.');
-                    transaction.set(categoryRef, { name, normalizedName });
+                    transaction.set(categoryRef, { name, normalizedName, categoryId });
                 });
                 input.value = '';
                 await window.loadCategories();
-                alert(`Category '${name}' added successfully!`);
+                alert(`Category '${name}' added successfully: ${categoryId}`);
             } catch(e) { console.error(e); alert(e.message || "Failed to add category."); }
             
             btn.disabled = false; 

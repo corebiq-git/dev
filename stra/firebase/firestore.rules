@@ -60,7 +60,7 @@ service cloud.firestore {
       function supportedCounter() {
         return collectionName in [
           'appointments', 'branches', 'daily_attendance', 'ledgers', 'patients',
-          'staff', 'therapists', 'transactions', 'estimates', 'leave_requests'
+          'staff', 'therapists', 'transactions', 'estimates', 'leave_requests', 'ledger_categories'
         ];
       }
 
