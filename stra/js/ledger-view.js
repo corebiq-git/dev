@@ -1,3 +1,4 @@
+import { normalizeDateKey } from './date-utils.js';
 import { auth, db } from './firebase-config.js';
 import { collection, getDocs, query, where } from 'https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js';
 import { onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js';
@@ -60,7 +61,8 @@ export function initializeLedgerView(kind) {
         const branch = elements.branch.value;
         const term = elements.search.value.trim().toLowerCase();
         const visible = records.filter(({ data }) => {
-            const date = String(data.date || '');
+            const date = normalizeDateKey(data.date);
+            if (!date) return false;
             const searchable = `${data.name || ''} ${data.mobile || ''} ${data.txnId || ''} ${data.ref || ''} ${data.notes || ''} ${data.branch || ''}`.toLowerCase();
             return (!from || date >= from)
                 && (!to || date <= to)
@@ -69,7 +71,7 @@ export function initializeLedgerView(kind) {
                 && (!term || searchable.includes(term));
         });
         visible.sort((a, b) =>
-            String(b.data.date || '').localeCompare(String(a.data.date || ''))
+            normalizeDateKey(b.data.date).localeCompare(normalizeDateKey(a.data.date))
             || String(b.data.txnId || '').localeCompare(String(a.data.txnId || ''))
         );
 
@@ -98,8 +100,9 @@ export function initializeLedgerView(kind) {
         }).join('');
     }
 
+    const previousClear = window.clearLedgerFilters;
     window.clearLedgerFilters = requestedKind => {
-        if (requestedKind !== kind) return;
+        if (requestedKind !== kind) return previousClear?.(requestedKind);
         elements.from.value = '';
         elements.to.value = '';
         elements.type.value = '';
@@ -112,8 +115,7 @@ export function initializeLedgerView(kind) {
     };
 
     [elements.from, elements.to, elements.type, elements.branch, elements.search].forEach(control => {
-        control.addEventListener('input', render);
-        control.addEventListener('change', render);
+        control.addEventListener(control === elements.search ? 'input' : 'change', render);
     });
 
     onAuthStateChanged(auth, async user => {
@@ -138,7 +140,7 @@ export function initializeLedgerView(kind) {
             const snapshot = await getDocs(transactionQuery);
             records = snapshot.docs
                 .map(document => ({ id: document.id, data: document.data() }))
-                .filter(record => belongsInLedger(record.data, kind));
+                .filter(record => belongsInLedger(record.data, kind) && ['receipt','payment','expense'].includes(String(record.data.type || '').trim().toLowerCase()));
             const branches = [...new Set(records.map(record => String(record.data.branch || '').trim()).filter(Boolean))]
                 .sort((a, b) => a.localeCompare(b));
             branches.forEach(name => {
