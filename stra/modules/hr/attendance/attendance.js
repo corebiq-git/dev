@@ -1039,13 +1039,14 @@ import { db } from "../../../js/firebase-config.js";
         document.getElementById('bulkAttendanceDate').addEventListener('change', window.renderBulkAttendance);
         document.getElementById('bulkAttendanceBranch').addEventListener('change', window.renderBulkAttendance);
 
+        // Leave requests are independent of staff directory initialization.
+        window.loadLeaveRequests();
         Promise.resolve()
             .then(() => window.loadDropdowns())
             .then(() => {
                 document.getElementById('reportMonth').value = todayString.slice(0, 7);
                 window.setAttendanceView('today');
                 // Only query today's attendance on startup. Month matrix loads on demand.
-                return window.loadLeaveRequests();
             })
             .catch(error => {
                 console.error("Unable to initialize attendance module:", error);
