@@ -244,7 +244,11 @@ window.transactionDateFilterChanged=()=>{
                     dash.style.display = 'none';
                 }
 
-                const scopedTransactions = patientTransactions.filter(entry => {
+                // Include verified history even when the patient's mobile number has changed.
+                const identityHistory = patient ? await getDocs(query(collection(db, 'transactions'), where('branch', '==', selectedBranch), where('patientId', '==', patient.id))) : null;
+                const mergedHistory = new Map(patientTransactions.map(entry => [entry.id, entry]));
+                identityHistory?.docs.forEach(entry => mergedHistory.set(entry.id, entry));
+                const scopedTransactions = [...mergedHistory.values()].filter(entry => {
                     const record = entry.data();
                     return record.branch === selectedBranch && (!record.patientId || record.patientId === patient?.id);
                 });
