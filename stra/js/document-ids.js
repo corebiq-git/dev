@@ -65,9 +65,12 @@ async function initializeCounter(db, collectionName, prefix) {
 }
 
 export async function initializeDocumentIdCounters(db) {
+    const failures = [];
     for (const { collection: collectionName, prefix } of DOCUMENT_ID_CONFIG) {
-        await initializeCounter(db, collectionName, prefix);
+        try { await initializeCounter(db, collectionName, prefix); }
+        catch (error) { failures.push(collectionName); console.error('Counter initialization failed:', collectionName, error); }
     }
+    if (failures.length) throw new Error('Unable to initialize counters: ' + failures.join(', '));
 }
 
 export async function reserveNextDocumentIds(db, collectionName, prefix, count = 1, canInitialize = false) {
