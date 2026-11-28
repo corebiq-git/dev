@@ -228,7 +228,8 @@ service cloud.firestore {
     }
 
     match /transactions/{transactionId} {
-      allow read: if isAdmin() || isUserBranch(resource.data.branch);
+      allow get: if isAdmin() || (resource == null && isBranchUser()) || isUserBranch(resource.data.branch);
+      allow list: if isAdmin() || isUserBranch(resource.data.branch);
       allow create: if (isAdmin() || isUserBranch(request.resource.data.branch))
         && !('linkedPayrollId' in request.resource.data);
       allow create: if isAdmin() && 'linkedPayrollId' in request.resource.data
