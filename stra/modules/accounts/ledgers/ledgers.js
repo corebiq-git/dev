@@ -83,7 +83,8 @@ import { db } from '../../../js/firebase-config.js';
                     const transaction = transactionDoc.data();
                     const mode = String(transaction.mode || '').trim().toLowerCase();
                     const isBank = mode !== '' && mode !== 'cash' && mode !== 'credit';
-                    const movement = (Number(transaction.cashIn) || 0) - (Number(transaction.cashOut) || 0);
+                    const movementType = String(transaction.type || '').trim().toLowerCase();
+                    const movement = movementType === 'receipt' ? (Number(transaction.cashIn) || 0) : ['payment','expense'].includes(movementType) ? -(Number(transaction.cashOut) || 0) : 0;
                     // Sales are receivables, not cash or bank outflows.
                     if (String(transaction.type || '').trim().toLowerCase() !== 'sales') {
                         if(mode === 'cash') cashBalance += movement;
@@ -229,7 +230,7 @@ import { db } from '../../../js/firebase-config.js';
             const name = document.getElementById('lName').value.trim();
             const category = document.getElementById('lCategory').value;
             const opType = document.getElementById('lOpType').value;
-            const opAmt = parseFloat(document.getElementById('lOpAmt').value) || 0;
+            const opAmt = Number(document.getElementById('lOpAmt').value || 0);
             const otherInfo = document.getElementById('lOtherInfo').value.trim();
             
             const btn = document.getElementById('saveLedgerBtn');
