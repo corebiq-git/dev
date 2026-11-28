@@ -512,7 +512,7 @@ window.loadAppointments=async()=>{
     }
     const from=document.getElementById('filterDateFrom').value;
     const to=document.getElementById('filterDateTo').value;
-    const cacheKey=JSON.stringify([branch,from,to]);
+    const cacheKey=JSON.stringify([auth.currentUser?.uid,window.currentUser?.role,branch,from,to]);
     let request=appointmentsRequestCache.get(cacheKey);
     if(!request){
       const constraints=[];
@@ -553,11 +553,9 @@ window.loadAppointments=async()=>{
     renderAppointments();
     if((!from||from<=todayISO())&&(!to||to>=todayISO())){
       updateKPIs(allAppointments);
-    }else if(branch){
-      updateKPIs(allAppointments);
     }else{
       try{
-        const todaySnapshot=await getDocs(query(collection(db,'appointments'),where('date','==',todayISO())));
+        const todaySnapshot=await getDocs(query(collection(db,'appointments'),where('date','in',[...new Set([todayISO(),...legacyDateValues(todayISO(),todayISO())])]),...(branch?[where('branch','==',branch)]:[])));
         if(requestVersion===appointmentsLoadVersion){
           updateKPIs(deduplicateAppointments(todaySnapshot.docs.map(item=>({id:item.id,data:item.data()}))));
         }
