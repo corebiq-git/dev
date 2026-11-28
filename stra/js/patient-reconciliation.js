@@ -46,5 +46,6 @@ export async function previewPatientReconciliation(){
    const a=t.data(),b=p.data(),norm=v=>String(v??'').trim().toLowerCase();
    if(a.patientId||a.linkedPayrollId||!['Sales','Receipt'].includes(a.type)||!norm(a.name)||!/^\d{10}$/.test(norm(a.mobile))||!['branch','mobile','name'].every(k=>norm(a[k])===norm(b[k])))throw Error('Mapping changed; review again.');
    tx.update(tRef,{patientId,patientLinkReviewedAt:serverTimestamp(),patientLinkReviewedBy:auth.currentUser.uid});
+   tx.set(doc(db,'patient_link_audits',transactionId),{patientId,reviewedBy:auth.currentUser.uid,reviewedAt:serverTimestamp()});
   });
  }
