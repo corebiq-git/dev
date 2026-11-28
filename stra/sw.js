@@ -1,5 +1,5 @@
 // COREBIQ STRACARE offline shell - network-first for live application code.
-const CACHE = "corebiq-v94";
+const CACHE = "corebiq-v95";
 const CORE = [
     "./", "./index.html", "./login.html",
     "./components/splash-screen.html", "./components/header.html", "./js/index.js", "./manifest.webmanifest",
@@ -16,7 +16,7 @@ const CORE = [
     "./js/care-loader.js", "./assets/trefoil-loader.svg",
     "./assets/biq-ai-logo.svg", "./js/sign-in.js",
     "./js/care-access.js", "./js/indian-phone.mjs",
-    "./css/module-page.css", "./css/care-dialogs.css",
+    "./css/ledger-shared.css", "./css/module-page.css", "./css/care-dialogs.css",
     "./js/care-dialogs.js", "./js/module-page.mjs",
     "./components/form-view.css", "./js/firebase-config.js",
     "./js/corebiq-locale.js", "./js/app-metadata.js",
