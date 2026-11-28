@@ -21,8 +21,8 @@
         #estimate-module .form-label{ display: block; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; margin-bottom: 6px; letter-spacing: 0.5px; }
         
         #estimate-module .input-group{ display: grid; grid-template-columns: 1fr; gap: 16px; margin-bottom: 16px; }
-        @media (min-width: 768px) { .input-group { grid-template-columns: 1fr 1fr; } }
-        @media (min-width: 1024px) { .input-group.three-cols { grid-template-columns: 1fr 1fr 1fr; } }
+        @media (min-width: 768px) { #estimate-module .input-group { grid-template-columns: 1fr 1fr; } }
+        @media (min-width: 1024px) { #estimate-module .input-group.three-cols { grid-template-columns: 1fr 1fr 1fr; } }
 
         #estimate-module .form-input{ width: 100%; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--border); font-size: 14px; color: var(--text-main); background: #FAFAFA; outline: none; transition: border 0.2s; }
         #estimate-module .form-input:focus{ border-color: var(--primary); background: var(--surface); }
