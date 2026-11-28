@@ -1129,6 +1129,26 @@ window.previewHistoricalPatientLinks = async function(){
    for(const category of ['ambiguous','unmatched','invalidLinks']) for(const id of result[category]) details.push(category+': '+id);
    output.textContent=[...lines,'','Review details (first 200):',...details.slice(0,200),...(details.length>200?['Additional records: '+(details.length-200)]:[])].join('\n');
    output.hidden=false;
+   const actions=document.createElement('div');
+   actions.id='patientReconciliationActions';
+   document.getElementById(actions.id)?.remove();
+   for(const item of result.eligible.slice(0,200)){
+    const approve=document.createElement('button');
+    approve.type='button';approve.className='txn-add-btn';
+    approve.textContent='Approve '+item.transactionId+' → '+item.proposedPatientId;
+    approve.addEventListener('click',async()=>{
+     if(window.currentUser?.role!=='admin'||approve.disabled)return;
+     if(!window.confirm('Verify original records before approving this patient link. Apply '+item.transactionId+' → '+item.proposedPatientId+'?'))return;
+     approve.disabled=true;
+     try{
+      const {approvePatientLink}=await import('../../../js/patient-reconciliation.js');
+      await approvePatientLink(item.transactionId,item.proposedPatientId);
+      approve.textContent='Approved '+item.transactionId+' — refresh preview';
+     }catch(error){alert(error.message||'Approval failed.');approve.disabled=false;}
+    });
+    actions.appendChild(approve);
+   }
+   output.after(actions);
   }
  }catch(error){alert(error.message||'Reconciliation preview failed.');}
  finally{button.disabled=false;}
