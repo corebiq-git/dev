@@ -919,6 +919,7 @@ window.transactionDateFilterChanged=()=>{
         window.editTxn = function(docId) {
             const data = window.txnDataCache[docId];
             if(!data) return;
+            if(data.linkedPayrollId) return alert('Payroll-linked payments cannot be edited directly.');
             if (window.currentUser?.role !== 'admin' && data.branch !== window.currentUser?.branch) {
                 return alert('You can only edit transactions for your assigned branch.');
             }
@@ -943,6 +944,7 @@ window.transactionDateFilterChanged=()=>{
         window.deleteTxn = async function(docId) {
             const data = window.txnDataCache[docId];
             if (!data) return alert('This transaction is no longer available. Reload the list and try again.');
+            if(data.linkedPayrollId) return alert('Payroll-linked payments cannot be deleted directly.');
             if (window.currentUser?.role !== 'admin' && data.branch !== window.currentUser?.branch) {
                 return alert('You can only delete transactions for your assigned branch.');
             }
@@ -1019,6 +1021,7 @@ window.transactionDateFilterChanged=()=>{
                     payload.txnId = docId;
                     const existing = window.txnDataCache[docId];
                     if (!existing) throw new Error('Transaction is no longer available. Reload and try again.');
+                    if(existing.linkedPayrollId) throw new Error('Payroll-linked payments cannot be edited directly.');
                     if (currentUser.role !== 'admin' && existing.branch !== currentUser.branch) throw new Error('You can only edit transactions for your assigned branch.');
                     await updateDoc(doc(db, "transactions", docId), payload);
                     alert("Transaction updated!");
