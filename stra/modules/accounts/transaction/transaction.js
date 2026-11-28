@@ -244,7 +244,14 @@ window.transactionDateFilterChanged=()=>{
                     dash.style.display = 'none';
                 }
 
-                const scopedTransactions = patientTransactions.filter(entry => entry.data().branch === selectedBranch);
+                const scopedTransactions = patientTransactions.filter(entry => {
+                    const record = entry.data();
+                    return record.branch === selectedBranch && (!record.patientId || record.patientId === patient?.id);
+                });
+                if (patient && scopedTransactions.some(entry => !entry.data().patientId && ['Sales', 'Receipt'].includes(entry.data().type) && !entry.data().linkedPayrollId)) {
+                    dash.style.display = 'none';
+                    throw new Error('Historical transactions without a verified patient ID require reconciliation before automatic due collection.');
+                }
                 if(patient && scopedTransactions.length) {
                     let tBilled = 0;
                     let tPaid = 0;
