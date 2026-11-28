@@ -131,7 +131,19 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.paymentTransactionId)).data.cashOut == resource.data.netPaise / 100
         && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.paymentTransactionId)).data.type == 'Payment'
         && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.paymentTransactionId)).data.branch == resource.data.branch
-        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.paymentTransactionId)).data.mode == request.resource.data.paymentMode);
+        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.paymentTransactionId)).data.mode == request.resource.data.paymentMode
+        || resource.data.status == 'Paid' && request.resource.data.status == 'Reversed'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reversalTransactionId','reversedAt','reversedBy','reversalReason','reversalReference'])
+        && request.resource.data.reversedAt == request.time && request.resource.data.reversedBy == request.auth.uid
+        && request.resource.data.reversalReason is string && request.resource.data.reversalReason.size() > 0 && request.resource.data.reversalReason.size() <= 300
+        && !exists(/databases/$(database)/documents/transactions/$(request.resource.data.reversalTransactionId))
+        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.reversalTransactionId)).data.linkedPayrollId == payrollId
+        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.reversalTransactionId)).data.reversesTransactionId == resource.data.paymentTransactionId
+        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.reversalTransactionId)).data.cashIn == resource.data.netPaise / 100
+        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.reversalTransactionId)).data.cashOut == 0
+        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.reversalTransactionId)).data.type == 'Receipt'
+        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.reversalTransactionId)).data.branch == resource.data.branch
+        && getAfter(/databases/$(database)/documents/transactions/$(request.resource.data.reversalTransactionId)).data.mode == resource.data.paymentMode);
       allow delete: if false;
     }
     match /payroll_keys/{keyId} {
@@ -224,6 +236,11 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/payroll/$(request.resource.data.linkedPayrollId)).data.status == 'Paid'
         && getAfter(/databases/$(database)/documents/payroll/$(request.resource.data.linkedPayrollId)).data.paymentTransactionId == transactionId
         && request.resource.data.cashIn == 0
+        && request.resource.data.masterId == getAfter(/databases/$(database)/documents/payroll/$(request.resource.data.linkedPayrollId)).data.masterId;
+      allow create: if isAdmin() && 'linkedPayrollId' in request.resource.data
+        && get(/databases/$(database)/documents/payroll/$(request.resource.data.linkedPayrollId)).data.status == 'Paid'
+        && getAfter(/databases/$(database)/documents/payroll/$(request.resource.data.linkedPayrollId)).data.status == 'Reversed'
+        && getAfter(/databases/$(database)/documents/payroll/$(request.resource.data.linkedPayrollId)).data.reversalTransactionId == transactionId
         && request.resource.data.masterId == getAfter(/databases/$(database)/documents/payroll/$(request.resource.data.linkedPayrollId)).data.masterId;
       allow update: if !('linkedPayrollId' in resource.data)
         && !('linkedPayrollId' in request.resource.data)
