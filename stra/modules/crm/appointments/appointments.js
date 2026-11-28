@@ -559,7 +559,7 @@ window.loadAppointments=async()=>{
       try{
         const todaySnapshot=await getDocs(query(collection(db,'appointments'),where('date','==',todayISO())));
         if(requestVersion===appointmentsLoadVersion){
-          updateKPIs(todaySnapshot.docs.map(item=>({id:item.id,data:item.data()})));
+          updateKPIs(deduplicateAppointments(todaySnapshot.docs.map(item=>({id:item.id,data:item.data()}))));
         }
       }catch(error){
         console.error('Unable to load today appointment totals:',error);
