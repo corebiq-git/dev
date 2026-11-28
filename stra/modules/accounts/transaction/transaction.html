@@ -39,6 +39,7 @@
     </div>
   </div>
 </section>
+    <pre id="patientReconciliationResult" hidden aria-live="polite" style="white-space:pre-wrap"></pre>
     <div class="transactions-toolbar no-print">
         <label class="txn-search">
             <span class="material-symbols-rounded" style="font-size:18px">search</span>
@@ -71,6 +72,7 @@
         </label>
         <button type="button" class="clear-filters" onclick="window.clearTxnFilters()" title="Clear Filters" aria-label="Clear filters"><span class="material-symbols-rounded">filter_alt_off</span></button>
         <div class="txn-toolbar-actions">
+            <button type="button" class="txn-add-btn" id="patientReconciliationPreview" onclick="window.previewHistoricalPatientLinks()">Admin reconciliation preview</button>
             <button type="button" class="btn-outline" onclick="window.openPatientTxnReport()"><span class="material-symbols-rounded" style="font-size:18px;color:#0B1F4B">groups</span>Patient Report</button>
             <button type="button" class="btn-outline" onclick="window.print()" title="Export current view" aria-label="Export current view"><span class="material-symbols-rounded" style="font-size:18px;color:#0B1F4B">picture_as_pdf</span></button>
             <button type="button" class="txn-add-btn" onclick="window.openTxnForm()"><span class="material-symbols-rounded">add</span>Add Transaction</button>
