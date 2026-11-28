@@ -108,7 +108,8 @@ import { db } from '../../../js/firebase-config.js';
                 const patientRows = patientSnapshot.docs.map(patientDoc => {
                     const patient = patientDoc.data();
                     const mobile = String(patient.mobile || '').replace(/\D/g, '');
-                    const totals = totalsByMobile.get(mobile) || { sales: 0, receipts: 0 };
+                    const key = JSON.stringify([String(patient.branch || '').trim(), mobile]);
+                    const totals = totalsByMobile.get(key) || { sales: 0, receipts: 0 };
                     const due = totals.sales - totals.receipts;
                     const balanceType = due < 0 ? 'Cr' : 'Dr';
                     const info = `Sales ${formatCurrency(totals.sales)} · Receipts ${formatCurrency(totals.receipts)} · ${mobile || 'No mobile'}`;
@@ -152,7 +153,8 @@ import { db } from '../../../js/firebase-config.js';
             const name = input.value.trim();
             const btn = document.getElementById('saveCatBtn');
 
-            if(!name) return;
+            if(!name || btn.disabled) return;
+            if(Array.from(document.getElementById('lCategory').options).some(option => option.value.trim().toLowerCase() === name.toLowerCase())) return alert('This ledger category already exists.');
             btn.disabled = true; btn.innerText = "Adding...";
 
             try {
