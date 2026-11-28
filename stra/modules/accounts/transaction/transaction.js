@@ -1044,7 +1044,18 @@ window.transactionDateFilterChanged=()=>{
                     if(existing.linkedPayrollId) throw new Error('Payroll-linked payments cannot be edited directly.');
                     if(existing.linkedAptId) throw new Error('Appointment-linked transactions must be edited through the appointment billing workflow.');
                     if (currentUser.role !== 'admin' && existing.branch !== currentUser.branch) throw new Error('You can only edit transactions for your assigned branch.');
-                    await updateDoc(doc(db, "transactions", docId), payload);
+                    const editRef = doc(db, 'transactions', docId);
+                    await runTransaction(db, async atomicWrite => {
+                        const latest = await atomicWrite.get(editRef);
+                        if (!latest.exists()) throw new Error('Transaction no longer exists.');
+                        const stored = latest.data();
+                        if (stored.linkedPayrollId || stored.linkedAptId) throw new Error('Linked transactions must be edited through their original workflow.');
+                        if (stored.branch !== existing.branch) throw new Error('Transaction branch changed. Reload and try again.');
+                        const stamp = value => value?.toMillis?.() ?? (value instanceof Date ? value.getTime() : value ?? null);
+                        if (stamp(stored.updatedAt) !== stamp(existing.updatedAt)) throw new Error('Transaction was changed on another device. Reload and try again.');
+                        const { date, type, branch, mobile, name, mode, ref, cashIn, cashOut, notes, updatedAt } = payload;
+                        atomicWrite.update(editRef, { date, type, branch, mobile, name, mode, ref, cashIn, cashOut, notes, updatedAt });
+                    });
                     alert("Transaction updated!");
                 } else {
                     const now = new Date();
