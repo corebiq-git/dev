@@ -33,3 +33,10 @@ test('atomic audited migration and immutable audit',async()=>{
  await assertFails(deleteDoc(doc(db,'patient_link_audits','t1')));
  await assertFails(getDoc(doc(branch(),'patient_link_audits','t1')));
 });
+
+test('transaction master reassignment denied',async()=>{
+ await assertFails(updateDoc(doc(admin(),'transactions','t1'),{masterId:'other'}));
+ await assertFails(updateDoc(doc(branch(),'transactions','t1'),{masterId:'other'}));
+});
+test('anonymous transaction writes denied',async()=>assertFails(setDoc(doc(env.unauthenticatedContext().firestore(),'transactions','anon'),{branch:'A',cashIn:100})));
+test('branch cannot move transaction across branches',async()=>assertFails(updateDoc(doc(branch(),'transactions','t1'),{branch:'B'})));
