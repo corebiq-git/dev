@@ -944,32 +944,39 @@ async function syncAppointmentTransactions(aptId,payload){
   }
   const mode=payload.paymentMode||'Cash';
   const invoiceNo=payload.invoiceNo||`INV-${aptId}`;
-  const fee=Number(payload.fee)||0;
-  if(sale||fee>0){
-    const salePayload={date:payload.date,type:'Sales',mobile:payload.mobile,name:payload.name,mode,ref:'Auto-Bill',invoiceNo,cashIn:0,cashOut:fee,notes:fee>0?'Consultation / Therapy Billed':'Appointment bill voided',linkedAptId:aptId,branch:payload.branch};
-    if(sale){
-      const current=snapshot.docs.find(item=>item.id===sale).data();
-      if(Object.entries(salePayload).some(([key,value])=>current[key]!==value)){
-        await updateDoc(doc(db,'transactions',sale),{...salePayload,id:sale,txnId:sale,updatedAt:new Date()});
-      }
-    }
-    else if(fee>0){
-      await createLinkedTransactionOnce(aptId,'autoSaleTransactionId',{...salePayload,...(payload.patientId&&payload.masterId?{patientId:payload.patientId,masterId:payload.masterId}:{})});
-    }
+  const fee=Number(payload.fee||0),advance=Number(payload.advance||0);
+  if(![fee,advance].every(v=>Number.isFinite(v)&&v>=0))throw Error('Invalid appointment billing amount.');
+  const plans=[
+    {id:sale,slot:'autoSaleTransactionId',amount:fee,data:{date:payload.date,type:'Sales',mobile:payload.mobile,name:payload.name,mode,ref:'Auto-Bill',invoiceNo,cashIn:0,cashOut:fee,notes:fee>0?'Consultation / Therapy Billed':'Appointment bill voided',linkedAptId:aptId,branch:payload.branch}},
+    {id:receipt,slot:'autoReceiptTransactionId',amount:advance,data:{date:receiptData&&Number(receiptData.cashIn||0)===advance&&receiptData.date?receiptData.date:todayISO(),type:'Receipt',mobile:payload.mobile,name:payload.name,mode,ref:payload.paymentReference||'Auto-Advance',cashIn:advance,cashOut:0,notes:advance>0?(payload.paymentRemarks||'Appointment receipt received today'):'Appointment receipt voided',linkedAptId:aptId,branch:payload.branch}}
+  ].filter(p=>p.id||p.amount>0);
+  const needed=plans.filter(p=>!p.id);
+  if(needed.length){
+    const ids=await reserveNextDocumentIds(db,'transactions','TRA',needed.length,window.currentUser?.role==='admin');
+    needed.forEach((p,i)=>p.candidate=ids[i]);
   }
-  const advance=Number(payload.advance)||0;
-  if(receipt||advance>0){
-    const receiptDate=receiptData&&Number(receiptData.cashIn||0)===advance&&receiptData.date?receiptData.date:todayISO();
-    const receiptPayload={date:receiptDate,type:'Receipt',mobile:payload.mobile,name:payload.name,mode,ref:payload.paymentReference||'Auto-Advance',cashIn:advance,cashOut:0,notes:advance>0?(payload.paymentRemarks||'Appointment receipt received today'):'Appointment receipt voided',linkedAptId:aptId,branch:payload.branch};
-    if(receipt){
-      if(Object.entries(receiptPayload).some(([key,value])=>receiptData[key]!==value)){
-        await updateDoc(doc(db,'transactions',receipt),{...receiptPayload,id:receipt,txnId:receipt,updatedAt:new Date()});
+  const aptRef=doc(db,'appointments',aptId);
+  await runTransaction(db,async tx=>{
+    const appointment=await tx.get(aptRef);
+    if(!appointment.exists()||appointment.data().branch!==payload.branch)throw Error('Appointment changed; reload before billing.');
+    const records=await Promise.all(plans.map(p=>tx.get(doc(db,'transactions',p.id||p.candidate))));
+    const slots={};
+    for(let i=0;i<plans.length;i++){
+      const p=plans[i],record=records[i],id=p.id||p.candidate,slot=appointment.data()[p.slot];
+      if(slot&&slot!==id)throw Error('Billing slot changed; reload and reconcile.');
+      if(p.id){
+        if(!record.exists())throw Error('Linked transaction missing.');
+        const current=record.data();
+        if(current.linkedAptId!==aptId||current.branch!==payload.branch||current.type!==p.data.type||current.linkedPayrollId||(payload.patientId&&current.patientId&&current.patientId!==payload.patientId)||(payload.masterId&&current.masterId&&current.masterId!==payload.masterId))throw Error('Linked transaction identity changed.');
+        if(Object.entries(p.data).some(([k,v])=>current[k]!==v))tx.update(record.ref,{...p.data,id,txnId:id,updatedAt:serverTimestamp()});
+      }else{
+        if(record.exists())throw Error('Transaction ID collision.');
+        tx.set(record.ref,{...p.data,...(payload.patientId&&payload.masterId?{patientId:payload.patientId,masterId:payload.masterId}:{}),id,txnId:id,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
       }
+      if(!slot)slots[p.slot]=id;
     }
-    else if(advance>0){
-      await createLinkedTransactionOnce(aptId,'autoReceiptTransactionId',{...receiptPayload,...(payload.patientId&&payload.masterId?{patientId:payload.patientId,masterId:payload.masterId}:{})});
-    }
-  }
+    if(Object.keys(slots).length)tx.update(aptRef,slots);
+  });
 };
 window.viewNotes=id=>{const d=window.appointmentsDataCache[id];if(!d)return;document.getElementById('modalPatientName').textContent=d.name||'';document.getElementById('modalPatientMeta').textContent=`Mobile: +91 ${d.mobile||''} | Scheduled: ${window.formatIndianDate(d.date)} ${formatTime12Hour(d.time)} | Doctor: ${d.therapist||'--'}`;let n='';if(d.patientNotes)n+=`[Medical History]\n${d.patientNotes}\n\n`;if(d.notes)n+=`[Diagnosis Report]\n${d.notes}`;document.getElementById('modalPatientNotesText').textContent=n||'No notes recorded for this patient.';document.getElementById('notesModal').classList.add('show')};
 window.printModalNotes=()=>{const c=document.getElementById('printNotesArea').innerHTML,w=window.open('','_blank');if(!w)return;w.document.write(`<html><head><title>Patient Report</title></head><body><h2>Patient Report</h2>${c}<script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close()};
