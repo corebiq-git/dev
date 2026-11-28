@@ -244,6 +244,7 @@ service cloud.firestore {
         && request.resource.data.masterId == getAfter(/databases/$(database)/documents/payroll/$(request.resource.data.linkedPayrollId)).data.masterId;
       allow update: if !('linkedPayrollId' in resource.data)
         && !('linkedPayrollId' in request.resource.data)
+        && request.resource.data.get('linkedAptId', '') == resource.data.get('linkedAptId', '')
         && (isAdmin() || (isUserBranch(resource.data.branch) && isUserBranch(request.resource.data.branch)));
       allow delete: if isAdmin() && !('linkedPayrollId' in resource.data);
     }
