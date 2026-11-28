@@ -112,7 +112,12 @@ service cloud.firestore {
 
     match /payroll/{payrollId} {
       allow read, create: if isAdmin();
-      allow update, delete: if false;
+      allow update: if isAdmin() && resource.data.status == 'Draft'
+        && request.resource.data.status == 'Approved'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'approvedAt', 'approvedBy'])
+        && request.resource.data.approvedAt == request.time
+        && request.resource.data.approvedBy == request.auth.uid;
+      allow delete: if false;
     }
     match /payroll_keys/{keyId} {
       allow read, create: if isAdmin();

@@ -21,12 +21,24 @@ const calculate=()=>{const val=id=>Math.max(0,Number(el(id).value)||0);el('payro
 for(const id of ['payroll-basic','payroll-allowance','payroll-deduction'])el(id).addEventListener('input',calculate);
 let payrollVersion=0;
 const currency=n=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(n/100);
+async function approvePayroll(id,button){
+ const uid=auth.currentUser?.uid;
+ if(!uid||window.currentUser?.role!=='admin'||button.disabled)return;
+ if(!await (window.careConfirm ?? window.confirm.bind(window))('Approve payroll '+id+'? This does not record payment.'))return;
+ if(auth.currentUser?.uid!==uid)return;
+ button.disabled=true;
+ try{const ref=doc(db,'payroll',id);await runTransaction(db,async tx=>{
+ const snap=await tx.get(ref);if(!snap.exists()||snap.data().status!=='Draft')throw Error('Only a draft can be approved.');
+ const d=snap.data();if(!Number.isSafeInteger(d.netPaise)||d.netPaise<0)throw Error('Invalid payroll amount.');
+ tx.update(ref,{status:'Approved',approvedAt:serverTimestamp(),approvedBy:uid});
+ });await loadPayroll();}catch(e){alert(e.message); }finally{button.disabled=false;}
+}
 async function loadPayroll(){
  const v=++payrollVersion,uid=auth.currentUser?.uid,month=selectedMonth,list=el('payroll-records');
  list.replaceChildren();const tiles=root.querySelectorAll('.payroll-tile strong');tiles.forEach(t=>t.textContent='—');
  if(!uid||!month||window.currentUser?.role!=='admin')return;
  try{const snap=await getDocs(query(collection(db,'payroll'),where('month','==',month)));if(v!==payrollVersion||auth.currentUser?.uid!==uid)return;
- let net=0,deductions=0;for(const item of snap.docs){const d=item.data();net+=Number(d.netPaise)||0;deductions+=Number(d.deductionPaise)||0;const row=document.createElement('div');row.className='payroll-person';row.textContent=[item.id,d.name,currency(d.netPaise),'Draft'].join(' · ');list.append(row);}
+ let net=0,deductions=0;for(const item of snap.docs){const d=item.data();net+=Number(d.netPaise)||0;deductions+=Number(d.deductionPaise)||0;const row=document.createElement('div');row.className='payroll-person';row.textContent=[item.id,d.name,currency(d.netPaise),d.status||'Unknown'].join(' · ');if(d.status==='Draft'){const button=document.createElement('button');button.type='button';button.textContent='Approve';button.style.marginLeft='8px';button.onclick=()=>approvePayroll(item.id,button);row.append(button);}list.append(row);}
  [net,0,net,deductions].forEach((n,i)=>tiles[i].textContent=currency(n));
  }catch(e){if(v===payrollVersion&&auth.currentUser?.uid===uid)list.textContent='Unable to load payroll: '+e.message;}
 }
