@@ -1281,12 +1281,16 @@ window.switchView = async function(targetId, navElement) {
         .querySelectorAll('.view-section')
         .forEach(el => {
             el.classList.remove('active');
-            if (el.dataset.loaded === 'true') el.querySelectorAll('link[data-module-style]').forEach(link => { link.disabled = true; });
+            if (el.dataset.loaded === 'true') {
+                el.querySelectorAll('link[data-module-style]').forEach(link => { link.disabled = true; });
+                el.querySelectorAll('style[data-module-inline]').forEach(style => { style.media = 'not all'; });
+            }
         });
 
     const targetDiv = document.getElementById(targetId);
     if (!targetDiv) return;
     targetDiv.querySelectorAll('link[data-module-style]').forEach(link => { link.disabled = false; });
+    targetDiv.querySelectorAll('style[data-module-inline]').forEach(style => { style.media = style.dataset.moduleOriginalMedia || 'all'; });
     const mainContent = document.getElementById('main-content');
     mainContent?.classList.toggle('dashboard-main-active', targetId === 'view-dashboard');
     mainContent?.classList.toggle('patient-main-active', targetId === 'view-patients');
@@ -1375,6 +1379,11 @@ window.switchView = async function(targetId, navElement) {
             });
 
             await Promise.all(stylesheetReady);
+            if (!targetDiv.classList.contains('active')) {
+                targetDiv.replaceChildren();
+                delete targetDiv.dataset.loading;
+                return;
+            }
             loader?.remove();
             /* Move children instead of accidentally losing body content. */
             if (moduleContent === doc.body) {
@@ -1388,7 +1397,10 @@ window.switchView = async function(targetId, navElement) {
 
             /* Preserve module-specific styles declared in the fetched page head. */
             doc.head.querySelectorAll('style').forEach(style => {
-                targetDiv.prepend(style.cloneNode(true));
+                const clone = style.cloneNode(true);
+                clone.dataset.moduleInline = 'true';
+                clone.dataset.moduleOriginalMedia = clone.media || 'all';
+                targetDiv.prepend(clone);
             });
 
             const moduleRoot = targetDiv.querySelector('.module-container');
@@ -1424,7 +1436,10 @@ window.switchView = async function(targetId, navElement) {
 
             mountModuleCard(targetDiv, modulePageTitle(targetId), () => window.switchView('view-dashboard'));
             mountModuleList(targetDiv);
-            if (!targetDiv.classList.contains('active')) targetDiv.querySelectorAll('link[data-module-style]').forEach(link => { link.disabled = true; });
+            if (!targetDiv.classList.contains('active')) {
+                targetDiv.querySelectorAll('link[data-module-style]').forEach(link => { link.disabled = true; });
+                targetDiv.querySelectorAll('style[data-module-inline]').forEach(style => { style.media = 'not all'; });
+            }
             targetDiv.dataset.loaded = 'true';
             delete targetDiv.dataset.loading;
 
