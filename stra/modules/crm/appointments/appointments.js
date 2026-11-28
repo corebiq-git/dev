@@ -933,6 +933,15 @@ async function syncAppointmentTransactions(aptId,payload){
     if(type==='receipt'){receiptCount++;if(!receipt){receipt=transactionDoc.id;receiptData=data}}
   });
   if(saleCount>1||receiptCount>1)throw new Error('Multiple linked transactions found. Reconcile appointment transactions before automatic synchronization.');
+  if(payload.patientId&&payload.masterId){
+    for(const entry of snapshot.docs){
+      const record=entry.data();
+      if(!['sales','receipt'].includes(String(record.type||'').toLowerCase()))continue;
+      if(record.branch!==payload.branch || (record.patientId&&record.patientId!==payload.patientId) || (record.masterId&&record.masterId!==payload.masterId)){
+        throw new Error('Existing appointment billing identity conflicts with the patient ledger. Reconcile before saving.');
+      }
+    }
+  }
   const mode=payload.paymentMode||'Cash';
   const invoiceNo=payload.invoiceNo||`INV-${aptId}`;
   const fee=Number(payload.fee)||0;
