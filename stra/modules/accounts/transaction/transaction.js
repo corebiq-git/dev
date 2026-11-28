@@ -243,8 +243,9 @@ window.transactionDateFilterChanged=()=>{
                     let tPaid = 0;
                     patientTransactions.forEach(transactionDoc => {
                         const record = transactionDoc.data();
-                        tBilled += parseFloat(record.cashOut) || 0;
-                        tPaid += parseFloat(record.cashIn) || 0;
+                        if(record.linkedPayrollId) return;
+                        if(record.type === 'Sales') tBilled += parseFloat(record.cashOut) || 0;
+                        if(record.type === 'Receipt') tPaid += parseFloat(record.cashIn) || 0;
                     });
 
                     const tPending = tBilled - tPaid;
@@ -820,9 +821,9 @@ window.transactionDateFilterChanged=()=>{
                 const snapshot = await getDocs(transactionQuery);
                 const txns = snapshot.docs
                     .map(transactionDoc => transactionDoc.data())
-                    .filter(transaction => transaction.mobile === mobile);
-                const totalBilled = txns.reduce((sum, transaction) => sum + (parseFloat(transaction.cashOut) || 0), 0);
-                const totalPaid = txns.reduce((sum, transaction) => sum + (parseFloat(transaction.cashIn) || 0), 0);
+                    .filter(transaction => transaction.mobile === mobile && !transaction.linkedPayrollId && ['Sales','Receipt'].includes(transaction.type));
+                const totalBilled = txns.reduce((sum, transaction) => sum + (transaction.type === 'Sales' ? (parseFloat(transaction.cashOut) || 0) : 0), 0);
+                const totalPaid = txns.reduce((sum, transaction) => sum + (transaction.type === 'Receipt' ? (parseFloat(transaction.cashIn) || 0) : 0), 0);
                 
                 if (txns.length === 0) return alert("No transaction history found for this patient.");
 

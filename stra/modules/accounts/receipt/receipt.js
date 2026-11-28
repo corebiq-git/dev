@@ -66,8 +66,9 @@ import { db } from "../../../js/firebase-config.js";
                     let tBilled = 0; let tPaid = 0;
                     tSnap.forEach(d => {
                         const rec = d.data();
-                        tBilled += parseFloat(rec.cashOut) || 0; // Sales logged as cashOut
-                        tPaid += parseFloat(rec.cashIn) || 0;    // Receipts logged as cashIn
+                        if(rec.linkedPayrollId) return;
+                        if(rec.type === 'Sales') tBilled += parseFloat(rec.cashOut) || 0;
+                        if(rec.type === 'Receipt') tPaid += parseFloat(rec.cashIn) || 0;
                     });
                     const tPending = tBilled - tPaid;
                     document.getElementById('dashTotalBilled').innerText = `₹${tBilled.toFixed(2)}`;
@@ -109,7 +110,7 @@ import { db } from "../../../js/firebase-config.js";
                 querySnapshot.forEach(doc => {
                     const data = doc.data();
                     // FILTER SPECIFIC TO RECEIPTS & SALES
-                    if(data.type === 'Receipt' || data.type === 'Sales') {
+                    if(!data.linkedPayrollId && (data.type === 'Receipt' || data.type === 'Sales')) {
                         txnList.push({ id: doc.id, data: data });
                         if(data.type === 'Sales') tSales += parseFloat(data.cashOut) || 0;
                         if(data.type === 'Receipt') tReceipts += parseFloat(data.cashIn) || 0;
@@ -263,9 +264,9 @@ import { db } from "../../../js/firebase-config.js";
                 let totalBilled = 0; let totalPaid = 0;
                 
                 snap.forEach(doc => {
-                    let d = doc.data(); txns.push(d);
-                    totalBilled += parseFloat(d.cashOut) || 0; 
-                    totalPaid += parseFloat(d.cashIn) || 0;    
+                    let d = doc.data(); if(d.linkedPayrollId || !['Sales','Receipt'].includes(d.type)) return; txns.push(d);
+                    if(d.type === 'Sales') totalBilled += parseFloat(d.cashOut) || 0;
+                    if(d.type === 'Receipt') totalPaid += parseFloat(d.cashIn) || 0;    
                 });
                 
                 if (txns.length === 0) return alert("No transaction history found.");

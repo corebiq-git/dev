@@ -94,7 +94,7 @@ import { auth, db } from '../../../js/firebase-config.js';
 
                     const type = String(transaction.type || '').trim().toLowerCase();
                     const mobile = String(transaction.mobile || '').replace(/\D/g, '');
-                    if(!mobile || !['sales', 'receipt'].includes(type)) return;
+                    if(transaction.linkedPayrollId || !mobile || !['sales', 'receipt'].includes(type)) return;
                     const key = JSON.stringify([String(transaction.branch || '').trim(), mobile]);
                     const totals = totalsByMobile.get(key) || { sales: 0, receipts: 0 };
                     if(type === 'sales') totals.sales += Number(transaction.cashOut) || 0;
