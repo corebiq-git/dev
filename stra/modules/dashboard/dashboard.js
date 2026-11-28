@@ -907,7 +907,7 @@ window.updateDashboardSales = function() {
     );
     const total = salesTransactions.reduce((sum, transaction) => sum + (Number(transaction.cashOut) || 0), 0);
     const received = rangeTransactions
-        .filter(transaction => String(transaction.type || '').toLowerCase() === 'receipt')
+        .filter(transaction => String(transaction.type || '').toLowerCase() === 'receipt' && !transaction.linkedPayrollId && Boolean(transaction.linkedAptId))
         .reduce((sum, transaction) => sum + (Number(transaction.cashIn) || 0), 0);
     const totalElement = document.getElementById('dashboard-sales-total');
     const periodLabel = document.getElementById('dashboard-sales-period-label');
@@ -918,7 +918,12 @@ window.updateDashboardSales = function() {
     const dueElement = document.getElementById('dashboard-due-total');
     if (revenueElement) revenueElement.textContent = currency(total);
     if (receivedElement) receivedElement.textContent = currency(received);
-    if (dueElement) dueElement.textContent = currency(total - received);
+    if (dueElement) {
+        // Period cash receipts are not a receivables balance; do not present an unreconciled difference.
+        dueElement.textContent = '—';
+        dueElement.title = 'Outstanding requires reconciliation against linked sales and receipts across periods.';
+    }
+    if (receivedElement) receivedElement.title = 'Appointment-linked receipts recorded in the selected period; excludes payroll-linked receipts.';
     if (financeLabel) financeLabel.textContent = label;
     if (totalElement) totalElement.textContent = currency(total);
     if (periodLabel) periodLabel.textContent = label;
