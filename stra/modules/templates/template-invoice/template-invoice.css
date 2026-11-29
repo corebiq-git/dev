@@ -818,7 +818,7 @@ input.clean-input:focus {
     width: 210mm !important;
     height: 297mm !important;
     min-height: 297mm !important;
-    padding: 8mm 12mm !important;
+    padding: 0 !important;
     box-shadow: none !important;
     border-radius: 0 !important;
     box-sizing: border-box !important;
@@ -877,7 +877,7 @@ input.clean-input:focus {
         height: 297mm !important;
         max-height: 297mm !important;
         margin: 0 !important;
-        padding: 8mm 12mm !important;
+        padding: 0 !important;
         box-shadow: none !important;
         border-radius: 0 !important;
         transform: none !important;
@@ -1242,3 +1242,13 @@ input.clean-input:focus {
 #invoice-container .seal-box-signature img {height:14mm;width:26mm;object-fit:contain;}
 #invoice-container #bank-details-container .bank-detail-row {line-height:1.45;}
 #invoice-container #invoice-no {overflow-wrap:anywhere;}
+
+/* Full-bleed A4 letterhead and footer; retain readable internal content spacing. */
+#invoice-container.pdf-export-mode {padding:0 !important;border:0 !important;border-radius:0 !important;box-sizing:border-box;}
+#invoice-container.pdf-export-mode > .flex-grow {padding:4mm 4mm 0;}
+#invoice-container.pdf-export-mode .invoice-letterhead {padding:3mm 4mm !important;}
+@media print {
+ #invoice-container {padding:0 !important;border:0 !important;border-radius:0 !important;box-sizing:border-box;min-height:297mm !important;}
+ #invoice-container > .flex-grow {padding:4mm 4mm 0;}
+ #invoice-container .invoice-letterhead {padding:3mm 4mm !important;}
+}
