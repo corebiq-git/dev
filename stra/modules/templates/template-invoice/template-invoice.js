@@ -670,7 +670,7 @@
                 ? new Date(`${value}T00:00:00`)
                 : new Date(value);
             if (Number.isNaN(date.getTime())) return '';
-            return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+            return [String(date.getDate()).padStart(2,'0'), String(date.getMonth()+1).padStart(2,'0'), date.getFullYear()].join('-');
         };
 
         const formatInvoiceTime = (value) => {
@@ -686,6 +686,8 @@
             return `${String(hours).padStart(2, '0')}:${minutes} ${period}`;
         };
 
+        const cleanInvoiceNotes = value => String(value || '').replace(/\[(?:Moved|Copied) from:[^\]\r\n]*\]/gi, '').trim();
+        const displayInvoiceId = value => { try { return decodeURIComponent(String(value || '')); } catch { return String(value || ''); } };
         const applyAppointmentData = (appointment = {}) => {
             const set = (id, value) => {
                 document.getElementById(id).textContent = value == null ? '' : String(value);
@@ -695,7 +697,7 @@
             const notesInput = firstRow?.querySelector('td:first-child input:nth-of-type(2)');
             const quantityInput = firstRow?.querySelector('.qty-input');
             const rateInput = firstRow?.querySelector('.rate-input');
-            set('invoice-no', appointment.invoiceNo || appointment.billNo || (appointment.id ? `INV-${appointment.id}` : ''));
+            set('invoice-no', displayInvoiceId(appointment.invoiceNo || appointment.billNo || (appointment.id ? `INV-${appointment.id}` : '')));
             set('invoice-date', formatInvoiceDate(appointment.billDate || appointment.date || new Date()));
             set('client-name', appointment.patientName || appointment.name);
             set('client-address', appointment.location || appointment.address);
@@ -703,7 +705,7 @@
             set('client-email', appointment.email);
             set('patient-duration', appointment.duration);
             set('patient-sessions-per-day', appointment.sessionsPerDay);
-            set('patient-report-detail', appointment.invoiceNotes || [appointment.diagnosis, appointment.notes, appointment.patientNotes].filter(Boolean).join('\n\n'));
+            set('patient-report-detail', cleanInvoiceNotes(appointment.invoiceNotes || [appointment.diagnosis, appointment.notes, appointment.patientNotes].filter(Boolean).join('\n\n')));
             document.getElementById('client-email-row').style.display = appointment.email ? 'flex' : 'none';
             const patientMeta = [appointment.age ? `${appointment.age} years` : '', appointment.gender].filter(Boolean).join(' · ');
             set('client-meta', patientMeta);
@@ -714,7 +716,7 @@
             set('appointment-therapist', appointment.therapist || '—');
             set('appointment-status', [appointment.category, appointment.status].filter(Boolean).join(' · ') || '—');
             if (descriptionInput) descriptionInput.value = appointment.invoiceDescription || appointment.serviceName || appointment.service || appointment.duration || 'Therapy Session';
-            if (notesInput) notesInput.value = appointment.invoiceNotes || [appointment.diagnosis || appointment.notes, appointment.patientNotes].filter(Boolean).join('\n\n');
+            if (notesInput) notesInput.value = cleanInvoiceNotes(appointment.invoiceNotes || [appointment.diagnosis || appointment.notes, appointment.patientNotes].filter(Boolean).join('\n\n'));
             if (quantityInput) quantityInput.value = '1';
             if (rateInput) rateInput.value = String(Number(appointment.fee ?? appointment.totalFee ?? 0));
             if (rateInput) rateInput.dispatchEvent(new Event('input', { bubbles: true }));
