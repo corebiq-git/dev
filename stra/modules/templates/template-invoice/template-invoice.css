@@ -1218,7 +1218,7 @@ input.clean-input:focus {
 #invoice-container::before {
  width: min(70%, 110mm);
  background-size: contain;
- opacity: .045;
+ opacity: .025;
  mix-blend-mode: normal;
 }
 #invoice-container.pdf-export-mode,
@@ -1236,3 +1236,9 @@ input.clean-input:focus {
 }
 
 #invoice-container .invoice-seal-slot{flex-direction:column;align-items:flex-start;gap:2mm;break-inside:avoid}#invoice-container .invoice-seal-slot-right{align-items:flex-end}#invoice-container .seal-box-signature img{display:block;width:25.4mm;max-width:100%;height:25.4mm;object-fit:contain} @media print{#invoice-container .seal-box-signature{break-inside:avoid}}
+
+/* Shared invoice export refinements */
+#invoice-container .seal-box-payment {color:#08765c !important;border-color:#08765c !important;}
+#invoice-container .seal-box-signature img {height:14mm;width:26mm;object-fit:contain;}
+#invoice-container #bank-details-container .bank-detail-row {line-height:1.45;}
+#invoice-container #invoice-no {overflow-wrap:anywhere;}
